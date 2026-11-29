@@ -49,6 +49,33 @@ function comesBackLine(retryMissed: boolean, comesBackAt: number, current: numbe
   return n === 0 ? 'Read why below. It comes back next.' : `Read why below. It comes back after ${n} more ${n === 1 ? 'question' : 'questions'}.`
 }
 
+/** Height of a fixed bar along the bottom of the screen (the phone tab bar), so scrolling doesn't stop under it. */
+function bottomBarHeight() {
+  let height = 0
+  for (const nav of document.querySelectorAll('nav')) {
+    if (getComputedStyle(nav).position !== 'fixed') continue
+    const box = nav.getBoundingClientRect()
+    if (box.height > 0 && box.bottom >= window.innerHeight - 1) height = Math.max(height, box.height)
+  }
+  return height
+}
+
+/**
+ * After she answers: scroll just enough to show the feedback and the Next button, so she doesn't have to
+ * scroll by hand to move on. If both don't fit, stop with the top of the feedback in view so the "why" is read first.
+ */
+function revealFeedback(feedback: HTMLElement | null, nextButton: HTMLElement | null) {
+  if (!feedback || !nextButton) return
+  const gap = 16
+  const visibleBottom = window.innerHeight - bottomBarHeight() - gap
+  const needed = nextButton.getBoundingClientRect().bottom - visibleBottom
+  if (needed <= 0) return // already on screen
+  const distance = Math.min(needed, feedback.getBoundingClientRect().top - gap)
+  if (distance <= 0) return
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollBy({ top: distance, behavior: reduceMotion ? 'auto' : 'smooth' })
+}
+
 /** How many answers in a row (counting back from the latest) were correct. */
 function currentStreak(answers: AnswerResult[]) {
   let streak = 0
@@ -84,6 +111,18 @@ export function QuizRunner({ sessionId, questions, onFinish, onExit, retryMissed
   const earlierTries = items.slice(0, current).filter((it) => it.q === item.q).length
   const comesBackAt = items.findIndex((it, i) => i > current && it.q === item.q)
   const fixed = fixedCount(answers)
+
+  // Once the feedback appears, bring it and the Next button into view (next frame, after it has a size).
+  // Next gets focus (so Enter moves on) without the browser's own jump, which would skip past the feedback.
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  const nextRef = useRef<HTMLButtonElement>(null)
+  const answered = Boolean(answer)
+  useEffect(() => {
+    if (!answered) return
+    nextRef.current?.focus({ preventScroll: true })
+    const frame = requestAnimationFrame(() => revealFeedback(feedbackRef.current, nextRef.current))
+    return () => cancelAnimationFrame(frame)
+  }, [answered, current])
 
   /** Marks the question as "needs a look" (shown as Reported on the Questions page), to fix later. */
   function report(id: string) {
@@ -221,6 +260,7 @@ export function QuizRunner({ sessionId, questions, onFinish, onExit, retryMissed
 
       {answer && (
         <div
+          ref={feedbackRef}
           role="status"
           className={cn(
             'animate-in fade-in slide-in-from-bottom-1 rounded-2xl border-[2.5px] border-ink px-4 py-3.5 duration-200',
@@ -272,7 +312,7 @@ export function QuizRunner({ sessionId, questions, onFinish, onExit, retryMissed
       )}
 
       {answer && (
-        <Button className="h-13 w-full rounded-2xl border-[2.5px] font-heading text-lg font-semibold shadow-toon active:not-aria-[haspopup]:translate-y-1" onClick={next} autoFocus>
+        <Button ref={nextRef} className="h-13 w-full rounded-2xl border-[2.5px] font-heading text-lg font-semibold shadow-toon active:not-aria-[haspopup]:translate-y-1" onClick={next}>
           {isLast ? 'See results' : 'Next item'}
         </Button>
       )}
