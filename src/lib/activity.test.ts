@@ -73,6 +73,12 @@ describe('currentStreak', () => {
     expect(currentStreak([{ created_at: null }], today)).toBe(0)
   })
 
+  it('counts reading days (no answers) as days in a row', () => {
+    // answers Nov 2 and Oct 31; read only on Nov 1
+    expect(currentStreak([on(2026, 11, 2), on(2026, 10, 31)], today)).toBe(1)
+    expect(currentStreak([on(2026, 11, 2), on(2026, 10, 31)], today, () => false, ['2026-11-01'])).toBe(3)
+  })
+
   it('crosses month boundaries', () => {
     const attempts = [on(2026, 11, 2), on(2026, 11, 1), on(2026, 10, 31), on(2026, 10, 30)]
     expect(currentStreak(attempts, today)).toBe(4)

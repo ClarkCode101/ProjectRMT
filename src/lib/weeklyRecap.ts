@@ -5,7 +5,8 @@ import { currentStreak, localDateKey } from './activity'
 import { modeFor, weekOf, type DayMode, type StudyDays } from './studyDays'
 import { fixedMistakesBefore, type PlanAttempt } from './studyPlan'
 
-export type RecapDay = { key: string; date: Date; mode: DayMode; answered: number }
+/** read: seconds of reading in the Study Room that day (0 below 5 minutes) */
+export type RecapDay = { key: string; date: Date; mode: DayMode; answered: number; read: number }
 
 export type WeekRecap = {
   /** Monday of the week it's about, "YYYY-MM-DD" (also what "seen" is remembered by) */
@@ -27,8 +28,10 @@ export type WeekRecap = {
   streak: number
   /** more answers than in any week before (and there was a week before) */
   best: boolean
-  /** at least one rest day she kept (no answers) */
+  /** at least one rest day she kept (no answers, no reading) */
   rested: boolean
+  /** seconds of reading in the Study Room during the week (days of 5 minutes or more) */
+  readSeconds: number
 }
 
 const dayKeyOf = (a: PlanAttempt) => (a.created_at ? localDateKey(new Date(a.created_at)) : null)
@@ -37,7 +40,13 @@ const dayKeyOf = (a: PlanAttempt) => (a.created_at ? localDateKey(new Date(a.cre
  * Last week's recap, as seen on `today`. null for a new member (no answers before this week):
  * there's nothing to look back on yet.
  */
-export function weekRecap(attempts: readonly PlanAttempt[], today: Date, studyDays: StudyDays): WeekRecap | null {
+export function weekRecap(
+  attempts: readonly PlanAttempt[],
+  today: Date,
+  studyDays: StudyDays,
+  /** reading days in the Study Room: "YYYY-MM-DD" → seconds (lib/studyRoom/readingDays.ts) */
+  reading: ReadonlyMap<string, number> = new Map(),
+): WeekRecap | null {
   const thisMonday = weekOf(today)[0]
   const lastWeek = weekOf(new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - 7, 12))
   const weekBefore = weekOf(new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - 14, 12))
@@ -65,7 +74,7 @@ export function weekRecap(attempts: readonly PlanAttempt[], today: Date, studyDa
 
   const days: RecapDay[] = lastWeek.map((date) => {
     const key = localDateKey(date)
-    return { key, date, mode: modeFor(studyDays, date), answered: perDay.get(key)?.answered ?? 0 }
+    return { key, date, mode: modeFor(studyDays, date), answered: perDay.get(key)?.answered ?? 0, read: reading.get(key) ?? 0 }
   })
   const sum = (week: Date[]) => {
     let answered = 0
@@ -88,33 +97,35 @@ export function weekRecap(attempts: readonly PlanAttempt[], today: Date, studyDa
   return {
     weekStart: lastMondayKey,
     days,
-    studied: days.filter((d) => d.answered > 0).length,
-    studyDays: days.filter((d) => d.mode !== 'rest' || d.answered > 0).length,
+    // A day she only read counts as a study day too.
+    studied: days.filter((d) => d.answered > 0 || d.read > 0).length,
+    studyDays: days.filter((d) => d.mode !== 'rest' || d.answered > 0 || d.read > 0).length,
     answered: last.answered,
     prevAnswered: prev.answered,
     accuracy: last.accuracy,
     prevAccuracy: prev.accuracy,
     fixed: [...fixedNow].filter((id) => !fixedThen.has(id)).length,
-    streak: currentStreak(before, lastSunday, (key) => modeFor(studyDays, key) === 'rest'),
+    streak: currentStreak(before, lastSunday, (key) => modeFor(studyDays, key) === 'rest', [...reading.keys()].filter((key) => key < thisMondayKey)),
     best: earlierWeeks.length > 0 && last.answered > Math.max(...earlierWeeks),
-    rested: days.some((d) => d.mode === 'rest' && d.answered === 0),
+    rested: days.some((d) => d.mode === 'rest' && d.answered === 0 && d.read === 0),
+    readSeconds: days.reduce((sum, d) => sum + d.read, 0),
   }
 }
 
 /** The one big line: the best true thing about the week. */
 export function recapHeadline(r: WeekRecap): string {
-  if (r.answered === 0) return 'A quiet week. A fresh one starts today.'
+  if (r.answered === 0 && r.readSeconds === 0) return 'A quiet week. A fresh one starts today.'
   const base = `${r.studied} of ${r.studyDays} study ${r.studyDays === 1 ? 'day' : 'days'}.`
   if (r.best) return `${base} Your best week so far!`
   if (r.studied === r.studyDays) return `${base} Every one of them!`
-  if (r.prevAnswered === 0) return `${base} Back on track!`
+  if (r.prevAnswered === 0 && r.answered > 0) return `${base} Back on track!`
   return `${base} Keep it going.`
 }
 
 /** One small tip from the week, or null when there's nothing to say. */
 export function recapTip(r: WeekRecap): string | null {
   if (r.answered === 0) return 'Start small: a light day is just 10 questions.'
-  const empty = r.days.find((d) => d.answered === 0 && d.mode !== 'rest')
+  const empty = r.days.find((d) => d.answered === 0 && d.read === 0 && d.mode !== 'rest')
   if (empty) {
     const name = empty.date.toLocaleDateString('en-US', { weekday: 'long' })
     return `${name} was empty. If it’s a busy day, make it a light day this week.`

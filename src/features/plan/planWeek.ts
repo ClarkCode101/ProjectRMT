@@ -2,6 +2,7 @@
 // Days that passed show what she did (from her answers); today shows the next task; days ahead show her choice
 // (full, light or rest) and, for tomorrow, what the plan will likely pick.
 import { localDateKey } from '@/lib/activity'
+import { readLabel } from '@/lib/studyRoom/readingDays'
 import { modeFor, weekOf, type DayMode, type StudyDays } from '@/lib/studyDays'
 import { LIGHT_COUNT, type TomorrowPreview } from '@/lib/studyPlan'
 import { dayTileLabel } from './planText'
@@ -22,12 +23,16 @@ export type WeekTile = {
   label: string
   /** today and the days ahead can be changed */
   editable: boolean
+  /** a day she only read in the Study Room (no answers): a book instead of a check */
+  read?: boolean
 }
 
 export type WeekInput = {
   today: Date
   studyDays: StudyDays
   attempts: readonly { created_at: string | null }[]
+  /** reading days in the Study Room: "YYYY-MM-DD" → seconds (only days of 5 minutes or more) */
+  reading?: ReadonlyMap<string, number>
   /** her daily goal (a full day's goal; a light day's is LIGHT_COUNT) */
   dailyTarget: number
   examDate: string | null
@@ -39,7 +44,7 @@ export type WeekInput = {
 
 const MODE_LABEL: Record<DayMode, string> = { full: 'Full day', light: 'Light day', rest: 'Rest' }
 
-export function weekTiles({ today, studyDays, attempts, dailyTarget, examDate, todayLabel, tomorrow }: WeekInput): WeekTile[] {
+export function weekTiles({ today, studyDays, attempts, reading = new Map(), dailyTarget, examDate, todayLabel, tomorrow }: WeekInput): WeekTile[] {
   const todayKey = localDateKey(today)
   const tomorrowKey = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 12))
   const answered = new Map<string, number>()
@@ -56,6 +61,9 @@ export function weekTiles({ today, studyDays, attempts, dailyTarget, examDate, t
     if (key < todayKey) {
       const n = answered.get(key) ?? 0
       const goal = mode === 'light' ? LIGHT_COUNT : dailyTarget
+      // Only read (no answers): studied, below the answer goal, so "some", with a book and how long.
+      const readSeconds = reading.get(key)
+      if (n === 0 && readSeconds) return { ...tile, state: 'some', label: readLabel(readSeconds), editable: false, read: true }
       if (n === 0) return { ...tile, state: mode === 'rest' ? 'rest' : 'none', label: mode === 'rest' ? 'Rest' : 'No study', editable: false }
       return { ...tile, state: n >= goal ? 'done' : 'some', label: `${n} answered`, editable: false }
     }
@@ -67,9 +75,14 @@ export function weekTiles({ today, studyDays, attempts, dailyTarget, examDate, t
 }
 
 /** "Studied 3 of 4 days so far": days up to today she studied, out of those that weren't rest days. */
-export function weekSoFar(tiles: readonly WeekTile[], attempts: readonly { created_at: string | null }[], today: Date): { studied: number; days: number } {
+export function weekSoFar(
+  tiles: readonly WeekTile[],
+  attempts: readonly { created_at: string | null }[],
+  today: Date,
+  reading: ReadonlyMap<string, number> = new Map(),
+): { studied: number; days: number } {
   const todayKey = localDateKey(today)
-  const studiedDays = new Set(attempts.flatMap((a) => (a.created_at ? [localDateKey(new Date(a.created_at))] : [])))
+  const studiedDays = new Set([...attempts.flatMap((a) => (a.created_at ? [localDateKey(new Date(a.created_at))] : [])), ...reading.keys()])
   const sofar = tiles.filter((t) => t.key <= todayKey)
   // A rest day she studied on anyway still counts as studied.
   return {

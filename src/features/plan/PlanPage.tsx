@@ -7,6 +7,7 @@ import { FullPageMessage } from '@/components/FullPageMessage'
 import { PageHeader } from '@/components/dashboard'
 import { heroButtonClass } from '@/components/report'
 import { saveStudyDays, studySettingsOptions, useStudySettings, type StudySettings } from '@/features/settings/api'
+import { useReadingDays } from '@/features/study/api'
 import { FROM_PLAN_PAGE, planTaskLink } from '@/lib/planLinks'
 import type { SubjectSummary } from '@/lib/quiz'
 import { setDayMode } from '@/lib/studyDays'
@@ -28,6 +29,8 @@ import { WeeklyRecap } from './WeeklyRecap'
 export default function PlanPage() {
   const today = useTodaysPlan()
   const settings = useStudySettings()
+  // Days of 5 minutes or more of reading in the Study Room: they count as study days.
+  const reading = useReadingDays()
   // The plan's "today" (in DEV, maybe a pretend date: planDev.ts).
   const now = today.now
   const [swapOpen, setSwapOpen] = useState(false)
@@ -47,6 +50,7 @@ export default function PlanPage() {
         today: now,
         studyDays: input.studyDays,
         attempts: input.attempts,
+        reading,
         dailyTarget: input.dailyTarget,
         examDate: input.examDate,
         todayLabel: rest ? 'Rest' : current ? taskTileLabel(current.task) : 'Done',
@@ -65,7 +69,7 @@ export default function PlanPage() {
   const dateLine = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 
   // "Your week": last week's recap, on top the first time she opens the Plan page in a new week.
-  const lastWeek = input ? weekRecap(input.attempts, now, input.studyDays) : null
+  const lastWeek = input ? weekRecap(input.attempts, now, input.studyDays, reading) : null
   const showRecap = lastWeek !== null && recapSeen !== lastWeek.weekStart
   // Its focus line: what today's plan works on (on a rest day, tomorrow's).
   const recapFocus = plan.tasks.find(isFocusTask) ?? preview?.task ?? null
@@ -212,7 +216,7 @@ export default function PlanPage() {
         {tiles && settings.data && (
           <WeekCard
             tiles={tiles}
-            soFar={weekSoFar(tiles, input?.attempts ?? [], now)}
+            soFar={weekSoFar(tiles, input?.attempts ?? [], now, reading)}
             settings={settings.data}
             today={now}
             started={started}

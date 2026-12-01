@@ -60,12 +60,18 @@ export function dailyActivity(
 const MAX_REST_IN_A_ROW = 7
 
 /**
- * Days in a row with at least one answer, counting back from today.
+ * Days in a row with at least one answer (or a reading day, `alsoStudied`), counting back from today.
  * If she hasn't answered anything yet today, the streak is still alive: count from yesterday.
  * `isRest` (her study days): a rest day with no answers is skipped, so it neither adds to the streak nor breaks it.
  */
-export function currentStreak(attempts: readonly { created_at: string | null }[], today: Date, isRest: (dateKey: string) => boolean = () => false): number {
-  const activeDays = new Set(attempts.flatMap((a) => (a.created_at ? [localDateKey(new Date(a.created_at))] : [])))
+export function currentStreak(
+  attempts: readonly { created_at: string | null }[],
+  today: Date,
+  isRest: (dateKey: string) => boolean = () => false,
+  /** other days she studied without answering: reading days in the Study Room (lib/studyRoom/readingDays.ts) */
+  alsoStudied: Iterable<string> = [],
+): number {
+  const activeDays = new Set([...attempts.flatMap((a) => (a.created_at ? [localDateKey(new Date(a.created_at))] : [])), ...alsoStudied])
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   if (!activeDays.has(localDateKey(day))) day.setDate(day.getDate() - 1)
   let streak = 0

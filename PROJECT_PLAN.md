@@ -79,7 +79,8 @@ That's why the dashboard tracks scores per subject. In the app (all in `lib/quiz
 - [x] **Quick reference page**: searchable normal values, formulas (MCV, MCH, MCHC…), mnemonics
 - [x] **Study planner**: exam-date countdown + daily targets
 - [x] **Today's plan** (2026-11-19): 3 daily tasks picked from her scores, "Learn" (study, then test), fix until right, spaced past mistakes, and This week (full / light / rest days). See [STUDY_PLAN.md](STUDY_PLAN.md)
-- [x] **Streak tracker**
+- [x] **Streak tracker** (reading days in the Study Room count too, §17)
+- [x] **Study Room** (2026-12-01): read her own PDFs in the app, chapters and reading progress, cards made from what she reads. See §17
 - [x] **Encouragement messages** written by me, shown after a mock exam, on streak milestones, etc. 💌
 - [ ] **PWA**: installable, offline quiz from cached questions
 - [ ] **iOS install guide banner** (shown only on iOS Safari)
@@ -450,7 +451,10 @@ mtle-reviewer/
 | `/plan` | Today's plan: This week, today's tasks, road to the exam, past mistakes, what you learned today (see [STUDY_PLAN.md](STUDY_PLAN.md)) |
 | `/practice` | Source selector → practice quiz; also the per-subject / per-topic scores (the old `/dashboard` redirects here) |
 | `/mock` | Full Board: six papers one at a time → each paper's results (score, readings, trend) + review → the board's result. `/mock?book=ID`: a timed mock on one of her books |
-| `/flashcards` | Due cards (FSRS) |
+| `/flashcards` | Due cards (FSRS); a "My cards from the Study Room" row when she has some |
+| `/study` | Study Room: her PDFs (rail on the left), the open one with its chapter map and chapters, Continue (§17) |
+| `/study/read/:fileId` | The reader (`?page=N`): focus mode, pages, Make a card, New part; the session report at the end (§17) |
+| `/study/cards` | Review the cards made from her PDFs (`?file=ID` for one PDF), same screen as Flashcards (§17) |
 | `/games` | Games: pick Board Review or Last Card from a row of cards you can swipe (§16) |
 | `/board` | Board Review: snakes and ladders, answer right to move (§14) |
 | `/cards` | Card game: match subject or number, answer right to put a card down (§15) |
@@ -737,6 +741,54 @@ The rail had two game icons (Board Review, Last Card) next to each other. They'r
 - **Every finish screen the same, team games too (2026-11-13):** Board Review's team finish (`TeamResults`) now uses `GameFinish` like the rest, so the result, the standings, her answers and the two buttons (Back to Games, gold Play again) sit in the same places in every game; Play again for both team games is one hook (`usePlayAgain`). A **Standings** list in the hero replaces the little pills: one row per player in finish order (place, color, name, one badge: Playing again / Done / Left / Timed out | Board Review's bar to square 60 | the number that decides it and correct answers). The solo Board Review keeps its rolls/ladders/snakes pills (she plays alone). Also: a live Last Card player who left still sees their own score at the end (`playedSeat` in the view), and the solo Board Review saves the question up now with the game (with its lifelines), so leaving and coming back shows the same one, like Last Card.
 - **DEV panel for Board Review too (2026-11-13, `npm run dev` only, like Last Card's):** one shared `components/DevPanel.tsx` (red DEV button, Show answers, a list of shortcuts). Solo (this device, `lib/boardDev.ts`, tested): land on a ladder / a snake (a roll set up so a right answer walks onto it), square 54, lifelines back, finish. Team game (database, migration 0045 `board_dev_action`, same dev key lock as `board_dev_finish`): my turn now, me on a ladder / a snake with its question up, me on square 54, time's up now, my lifelines back, Finish: I win, and the old Finish: furthest ahead wins. Neither the key nor the panel is in `npm run build`.
 - Files: `src/features/games/`: `GamesPage.tsx`, `GamePicker.tsx` (the carousel, no data), `games.ts` (status lines, last game; tested), `BackToGames.tsx`, `GameFinish.tsx`.
+
+---
+
+## 17. Study Room — built 2026-12-01
+
+Members read **their own PDFs** (reviewers, book chapters, notes) inside the app, with their progress, and turn what they read into flashcards. Asked by the owner on 2026-11-30: "sila mismo ang maglalagay ng babasahin ... gagawin nating special ang pag-aaral nila".
+
+### Where things are kept
+- **The PDF stays on her device** (IndexedDB, `lib/studyRoom/deviceFiles.ts`, per account), never uploaded: no storage limit (Supabase free = 1 GB; one reviewer is 20–50 MB), no copyrighted books on the server, opens offline. The app asks the browser to keep the files (`navigator.storage.persist()`); Safari may still clear them if the app isn't added to the Home Screen and isn't opened for a while, so the page shows that tip on iOS.
+- **Her account keeps what she read**: `study_files` (name, subject, pages, chapters as `parts` jsonb, `pages_read`, last page, reading time), `study_sessions` (one row per sitting) — migration **0048**; `study_cards` (cards and their FSRS schedule) — migration **0049**. RLS: her own rows only, plus "approved members only".
+- **Another device:** the same PDF is found by its fingerprint (pdf.js), so "Find the file" brings it back with all her progress and cards.
+- PDFs are never shared on the Community shelf.
+
+### Study Room page (`/study`, `StudyRoomPage.tsx`)
+- **Tablet and computer: one screen, no page scroll** (like Practice and Mock exam). Left: **a rail of her PDFs**, covers only (the first page), a thin progress bar under each, a gold dot when cards are due; the open one has a dark bar and a gold outline (like Discord's server list, chosen by the owner). A name under each cover was dropped: it made the rail wide. Right: the open PDF. Bottom: the gold **Continue at p. N**. Phones: the other PDFs are a row instead of the rail.
+- The open PDF: cover, name, subject, pages, chapters, % read (one decimal under 10%), last read and total time; **"N cards from this PDF · N due · See all"** (a centered popup with the list: edit, delete, tap = open its page) and **Review N**; the **chapter map**; the chapter list (Done / At p. N / % read / N pages), which scrolls inside the card; **Edit chapters**.
+- **Chapter map** (`ChapterMap.tsx`): one bar split into chapters, each as wide as its pages, filled in the subject color as she reads (like Kindle / Apple Books). Chosen over test tubes (2026-12-01: the tube is Practice's, and it can't show 30+ chapters or their length).
+- A PDF with one part hides the map and "Part 1 of 1".
+- **Dropped on purpose:** a session goal picker ("When do you want to stop?": an extra decision before reading, read like a timer), and a "Check yourself" quiz from the question bank after a chapter (questions felt random, far from what she read).
+
+### Adding a PDF (`AddPdfDialog.tsx`, `lib/studyRoom/pdf.ts`)
+- Pick the file, the subject (CC … HTMLE, or Mixed), then **check the chapters**. The same steps for every PDF:
+  1. the PDF's **bookmarks**;
+  2. else **headings in its text** (`chaptersFromHeadings`): Chapter / Unit / Lesson / Module / Part + 1, ONE or I, on one line or over two, near the top of a page, or anywhere on the page in capitals (a heading low on a page starts on the next one); the word used most wins; the longest run of numbers going up is kept, so a contents page and running headers drop out; titles in capitals are put in Title Case (lab abbreviations stay: ABO, RBC, Rh…);
+  3. else **every 10 pages** (or one part).
+  Checked on the real reviewers: Harr 4th and 5th (11 / 12 chapters), Turgeon (27), Rodak, Bishop; scanned books (BOC) get 10-page parts.
+- The sheet says where the chapters came from ("From the chapter headings", "No chapters found"), with a list to **rename, split at a page (page pictures to spot the heading) or join**, and "Use 10-page parts instead". Edit chapters and the reader's **New part** do the same later; what she read stays (it's kept per page).
+
+### Reading (`ReaderPage.tsx`)
+- Focus mode, one page at a time, the next page loaded ahead. **Whole page / Page width** (landscape defaults to the whole page; her choice is remembered). Swipe (fingers only: a mouse or trackpad drag selects text), tap the edges, the chevrons, or the arrow keys. Dark page for night reading.
+- A page counts as **read after 5 seconds on screen**. Time counts only while the page is on screen; after **5 minutes with no page turn** the timer stops and asks "Still reading?". Progress is saved every 30 seconds, when she leaves the app, and at the end (waits on the device when offline).
+- Top: where she is and **"N pages left in this chapter"**: the chapter is the finish line, nothing to set. A chapter read to its last page shows **"Done. Finish now, or keep going."** once.
+- Bottom: the chapter map (tap it: **Go to a chapter**, a list, since the map is too thin to tap one chapter), **New part**, **Cards**.
+- **Finish** (or X) → **session report** (`SessionReport.tsx`, the dark results panel): pages read, minutes, % of the PDF (up from), chapters finished, the map with this sitting's pages in gold, **Next: the rest of the chapter** (or the next unfinished one after it), Keep reading / Back to Study Room. Under 30 seconds with nothing read: no report.
+- "N classmates studying now" on the Study Room (presence, `lib/presence.ts`).
+- Reading days of 5 minutes or more count toward the **streak**, This week and the weekly recap (STUDY_PLAN.md §7, §10).
+
+### Cards from what she reads (migration 0049)
+- **Select text** (pdf.js text layer over the page) → a bar at the bottom, clear of Safari's own menu: **Make a card**. The selection grows to **whole sentences** (`growToSentences`; a question book's "7. A" markers are left out; "Use only what I selected" switches back). **Tap the words to hide** ("cloze"), see both sides, save. The sentence gets a **yellow mark**; tap it to see, edit or delete the card. A scanned page has no text: **Cards → Type a card for p. N**.
+- One action, no plain highlighter: highlighting alone feels like studying but rarely sticks; the mark comes with the card.
+- **Edit** (the hidden words come back tapped; the schedule stays) and **Delete** (asks first) from the mark, the Cards list, the Study Room list and the review.
+- **Review** (`CardReviewPage.tsx`, `/study/cards`): **the same screen as Flashcards** (the slide, NEW, the answer out of focus until **Focus**, Again / Hard / Good / Easy with the same colors, Space and 1–4), plus where it came from and **Open page**. FSRS like Flashcards; a new card is due right away.
+- Not in the question bank (not multiple choice) and not in Today's plan for now.
+
+### Tested by using it (2026-12-01)
+Claude drove the app in a separate Edge window (Playwright) at iPad sizes, logged in by the owner, and fixed what it found: the whole page in landscape, half-sentence cards, "0% up from 0%", "Next: Front pages", the thin chapter map, a mouse drag turning the page, a runaway selection making a one-letter card. Still to check on a real iPad: touch selection (long-press) and the PDF staying after Safari closes.
+
+Files: `src/features/study/` (pages, dialogs, `api.ts`), `src/lib/studyRoom/` (`progress.ts`, `cards.ts`, `readingDays.ts`, `pdf.ts`, `deviceFiles.ts`; the pure ones are unit-tested).
 
 ---
 

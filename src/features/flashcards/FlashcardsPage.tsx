@@ -22,6 +22,7 @@ import { planBackTo, readFlashcardPlanLink, taskKey } from '@/lib/planLinks'
 import { daysUntil } from '@/lib/planner'
 import { readPlanProgress, readSavedPlan, recordPlanProgress, recordPlanResult } from '@/lib/planProgress'
 import { useStudySettings } from '@/features/settings/api'
+import { MyCardsRow } from '@/features/study/MyCardsRow'
 import { useSubjects, useTopics } from '@/lib/referenceData'
 import { cn } from '@/lib/utils'
 import { reviewStatesOptions } from './api'
@@ -377,6 +378,9 @@ export default function FlashcardsPage() {
           {settings.newDoneToday > 0 && ` · ${settings.newDoneToday} new done today`}
         </p>
       </section>
+
+      {/* Cards she made from her PDFs (Study Room): their own review, from here too. Only when she has some. */}
+      <MyCardsRow />
 
       {/* Why the intervals may look shorter near the exam, or a nudge to set the date so they can. One quiet line at the bottom. */}
       {study.isSuccess && (

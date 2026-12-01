@@ -145,6 +145,66 @@ export type Database = {
         'title'
       >
       libraries: Table<{ owner_id: string; slot: number; name: string }, 'slot' | 'name'>
+      // migration 0048: Study Room. Her PDFs (the files stay on her device; only what she has read is here).
+      study_files: Table<
+        {
+          id: string
+          owner_id: string
+          /** the PDF's own id (pdf.js), the same on every device */
+          fingerprint: string
+          name: string
+          subject: 'CC' | 'MICRO' | 'HEMA' | 'BBIS' | 'CM' | 'HTMLE' | 'MIXED'
+          page_count: number
+          /** [{ title, start, end }]; read it with parseParts (lib/studyRoom/progress.ts) */
+          parts: Json
+          pages_read: number[]
+          last_page: number
+          reading_seconds: number
+          created_at: string
+          last_read_at: string | null
+        },
+        'fingerprint' | 'name' | 'subject' | 'page_count'
+      >
+      // migration 0049: cards she made from her PDFs (cloze cards, FSRS schedule like review_states)
+      study_cards: Table<
+        {
+          id: string
+          owner_id: string
+          file_id: string
+          page: number
+          quote: string | null
+          front: string
+          back: string
+          /** [[x, y, w, h], ...] as shares of the page (0–1): the yellow mark */
+          rects: Json
+          due: string
+          stability: number | null
+          difficulty: number | null
+          elapsed_days: number | null
+          scheduled_days: number | null
+          reps: number | null
+          lapses: number | null
+          state: number | null
+          last_review: string | null
+          created_at: string
+        },
+        'file_id' | 'page' | 'front' | 'back'
+      >
+      study_sessions: Table<
+        {
+          id: string
+          owner_id: string
+          file_id: string
+          started_at: string
+          ended_at: string
+          seconds: number
+          first_page: number
+          last_page: number
+          pages_read: number
+          created_at: string
+        },
+        'file_id' | 'started_at' | 'ended_at' | 'seconds' | 'first_page' | 'last_page'
+      >
       // chapter: migration 0005 (her own name for a group of questions inside the book; null = none)
       book_questions: Table<{ book_id: string; question_id: string; added_at: string; chapter: string | null }, 'book_id' | 'question_id'>
       // migration 0009: her own changes to a built-in question (other accounts don't see them)
@@ -199,6 +259,11 @@ export type Database = {
       }
     }
     Functions: {
+      // migration 0048: Study Room. Adds pages to what she has read, moves her place, adds reading time.
+      mark_pages_read: {
+        Args: { p_file: string; p_pages: number[]; p_last_page: number; p_seconds: number }
+        Returns: undefined
+      }
       // migration 0033: access requests (Google sign-in, then the admin accepts)
       my_access: {
         Args: Record<string, never>

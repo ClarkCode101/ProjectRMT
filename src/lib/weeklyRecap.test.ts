@@ -54,6 +54,26 @@ describe('weekRecap', () => {
   })
 })
 
+describe('weekRecap with reading in the Study Room', () => {
+  it('a day she only read counts as studied, keeps the streak, and adds its reading time', () => {
+    // Answers Mon 16 and Thu 19; read only on Tue 17 and Wed 18.
+    const attempts = [...on(10, 5), ...on(16, 20), ...on(19, 20)]
+    const reading = new Map([['2026-11-17', 1920], ['2026-11-18', 600]])
+    const without = weekRecap(attempts, today, DEFAULT_STUDY_DAYS)!
+    const r = weekRecap(attempts, today, DEFAULT_STUDY_DAYS, reading)!
+    expect(without).toMatchObject({ studied: 2, readSeconds: 0 })
+    expect(r).toMatchObject({ studied: 4, readSeconds: 2520 })
+    expect(r.days.map((d) => d.read)).toEqual([0, 1920, 600, 0, 0, 0, 0])
+    expect(r.streak).toBe(0) // the week ends Sunday 22: Fri 20 to Sun 22 had nothing
+    const toThursday = weekRecap([...attempts, ...on(20, 5), ...on(21, 5), ...on(22, 5)], today, DEFAULT_STUDY_DAYS, reading)!
+    expect(toThursday.streak).toBe(7) // Mon 16 to Sun 22, with Tue and Wed kept by reading
+  })
+  it('a week of reading only is not "a quiet week", and its empty-day tip skips reading days', () => {
+    const r = weekRecap(on(10, 5), today, DEFAULT_STUDY_DAYS, new Map([['2026-11-17', 900]]))!
+    expect(recapHeadline(r)).toBe('1 of 7 study days. Keep it going.')
+  })
+})
+
 describe('recapHeadline / recapTip', () => {
   const base: WeekRecap = {
     weekStart: '2026-11-16',
@@ -68,6 +88,7 @@ describe('recapHeadline / recapTip', () => {
     streak: 6,
     best: false,
     rested: true,
+    readSeconds: 0,
   }
   it('every study day', () => {
     expect(recapHeadline(base)).toBe('6 of 6 study days. Every one of them!')

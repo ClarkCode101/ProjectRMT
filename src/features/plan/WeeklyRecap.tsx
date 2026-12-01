@@ -1,8 +1,9 @@
-import { CalendarRange, Crosshair, Play } from 'lucide-react'
+import { BookOpen, CalendarRange, Crosshair, Play } from 'lucide-react'
 import { Link } from 'react-router'
 import { FROM_PLAN_PAGE } from '@/lib/planLinks'
 import { HeroPanel, heroButtonClass } from '@/components/report'
 import type { FocusTask } from '@/lib/studyPlan'
+import { readLabel } from '@/lib/studyRoom/readingDays'
 import { cn } from '@/lib/utils'
 import { recapHeadline, recapTip, signedDelta, type WeekRecap } from '@/lib/weeklyRecap'
 import { quietHeroButtonClass, tagClass, TONE_CLASS } from './planStyles'
@@ -93,12 +94,12 @@ export function WeeklyRecap({
       {/* One bar per day: green = studied, dashed purple = a rest day she kept, a thin line = no study. */}
       <ol className="grid h-20 grid-cols-7 items-end gap-2" aria-label="Answers per day">
         {recap.days.map((d) => {
-          const restKept = d.mode === 'rest' && d.answered === 0
+          const restKept = d.mode === 'rest' && d.answered === 0 && d.read === 0
           const name = d.date.toLocaleDateString('en-US', { weekday: 'short' })
           return (
             <li key={d.key} className="flex h-full flex-col items-center justify-end gap-1 text-[11px] text-white/70">
               <span className="sr-only">
-                {name}: {restKept ? 'rest day' : `${d.answered} answered`}
+                {name}: {restKept ? 'rest day' : d.answered === 0 && d.read > 0 ? readLabel(d.read).toLowerCase() : `${d.answered} answered`}
               </span>
               <span
                 aria-hidden
@@ -114,6 +115,14 @@ export function WeeklyRecap({
           )
         })}
       </ol>
+
+      {/* Reading in the Study Room: only in a week she read. Those days also count toward the streak above. */}
+      {recap.readSeconds > 0 && (
+        <p className="flex items-center gap-2.5 rounded-xl border-2 border-white/15 bg-white/10 px-3 py-2 text-sm text-white/90">
+          <BookOpen className="size-4 shrink-0 text-[#FFD98A]" aria-hidden />
+          Plus {readLabel(recap.readSeconds).replace(/^Read /, '')} reading in the Study Room
+        </p>
+      )}
 
       {focus && note && (
         <div className="flex items-center gap-3 rounded-2xl border-[2.5px] border-ink bg-card px-3 py-2.5 text-foreground">

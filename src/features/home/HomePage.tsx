@@ -19,6 +19,7 @@ import { useSubjects, useTopics } from '@/lib/referenceData'
 import { isFocusTask } from '@/lib/studyPlan'
 import { useCountUp } from '@/lib/useCountUp'
 import { cn } from '@/lib/utils'
+import { useReadingDays } from '@/features/study/api'
 import { useAttemptHistory } from './api'
 import { BodyStage, NextUpBar } from './BodyExplorer'
 import { PlanBar } from './PlanBar'
@@ -86,6 +87,7 @@ export default function HomePage() {
   // Read the clock once when the page opens, not on every re-render.
   const [now] = useState(() => new Date())
   const attempts = useAttemptHistory()
+  const readingDays = useReadingDays()
   const settings = useStudySettings()
   const user = useAuth().session?.user
   const name = firstName(user)
@@ -146,7 +148,8 @@ export default function HomePage() {
   const days = dailyActivity(attempts.data ?? [], now)
   // A rest day she picked in "This week" doesn't break the streak.
   const studyDays = settings.data?.studyDays ?? DEFAULT_STUDY_DAYS
-  const streak = currentStreak(attempts.data ?? [], now, (key) => isRestDay(studyDays, key))
+  // A day with 5 minutes or more of reading in the Study Room counts too.
+  const streak = currentStreak(attempts.data ?? [], now, (key) => isRestDay(studyDays, key), readingDays.keys())
   const milestone = milestoneReached(streak, (days.at(-1)?.answered ?? 0) > 0)
   const milestoneSeenKey = milestone === null ? null : milestoneKey(milestone, now)
   // Never two popups at once: the welcome goes first.

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  BookOpen,
   Ellipsis,
   Gamepad2,
   House,
@@ -40,6 +41,8 @@ const PLAN: NavItem = { to: '/plan', label: 'Plan', icon: ListChecks }
 const PRACTICE: NavItem = { to: '/practice', label: 'Practice', icon: NotebookPen }
 const MOCK: NavItem = { to: '/mock', label: 'Mock exam', icon: Timer }
 const FLASHCARDS: NavItem = { to: '/flashcards', label: 'Flashcards', icon: Layers }
+/** Her own PDFs (migration 0048). Lit up in the reader too. */
+const STUDY_ROOM: NavItem = { to: '/study', label: 'Study Room', icon: BookOpen }
 /** Board Review and Last Card, picked on the Games page (PROJECT_PLAN.md §16). Lit up inside either game too. */
 const GAMES: NavItem = { to: '/games', label: 'Games', icon: Gamepad2, alsoFor: ['/board', '/cards'] }
 const QUESTIONS: NavItem = { to: '/questions', label: 'Questions', icon: Library }
@@ -206,6 +209,7 @@ export function AppLayout() {
               <RailLink item={PRACTICE} />
               <RailLink item={MOCK} />
               <RailLink item={FLASHCARDS} />
+              <RailLink item={STUDY_ROOM} />
               <RailDivider />
               <RailLink item={GAMES} alert={boardAlert} />
               <RailLink item={QUESTIONS} />
@@ -349,6 +353,13 @@ export function AppLayout() {
             <NavLink to="/plan" onClick={() => setMoreOpen(false)} className={cn(sheetButtonClass, 'hover:bg-secondary/40', focusRing)}>
               <ListChecks className="size-5" aria-hidden />
               Plan
+            </NavLink>
+          </div>
+          <div className="space-y-2">
+            <SheetGroupLabel>Study</SheetGroupLabel>
+            <NavLink to="/study" onClick={() => setMoreOpen(false)} className={cn(sheetButtonClass, 'hover:bg-secondary/40', focusRing)}>
+              <BookOpen className="size-5" aria-hidden />
+              Study Room
             </NavLink>
           </div>
           <div className="space-y-2">

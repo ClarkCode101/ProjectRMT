@@ -24,6 +24,9 @@ const QuestionsPage = lazy(() => import('@/features/questions/QuestionsPage'))
 const QuestionEditorPage = lazy(() => import('@/features/questions/QuestionEditorPage'))
 const QuestionUploadPage = lazy(() => import('@/features/questions/QuestionUploadPage'))
 const CommunityPage = lazy(() => import('@/features/community/CommunityPage'))
+const StudyRoomPage = lazy(() => import('@/features/study/StudyRoomPage'))
+const ReaderPage = lazy(() => import('@/features/study/ReaderPage'))
+const CardReviewPage = lazy(() => import('@/features/study/CardReviewPage'))
 
 // errorElement: our own "ProjectRMT was updated / Reload" screen instead of the router's plain error page.
 export const router = createBrowserRouter([
@@ -78,6 +81,11 @@ export const router = createBrowserRouter([
       { path: '/questions/upload', element: <QuestionUploadPage /> },
       { path: '/questions/:id/edit', element: <QuestionEditorPage /> },
       { path: '/community', element: <CommunityPage /> },
+      // Study Room (migration 0048): her own PDFs, and the reader
+      { path: '/study', element: <StudyRoomPage /> },
+      { path: '/study/read/:fileId', element: <ReaderPage /> },
+      // Cards she made from her PDFs (migration 0049); ?file=ID for one PDF
+      { path: '/study/cards', element: <CardReviewPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

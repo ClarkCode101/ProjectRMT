@@ -50,11 +50,24 @@ describe('weekTiles', () => {
   })
 })
 
+describe('weekTiles with reading', () => {
+  it('a past day with reading only is "some", with a book and how long she read', () => {
+    const tiles = weekTiles(input({ reading: new Map([['2026-11-18', 1920], ['2026-11-17', 900]]) }))
+    expect(tiles[2]).toMatchObject({ state: 'some', label: 'Read 32 min', read: true })
+    expect(tiles[1]).toMatchObject({ state: 'some', label: '12 answered' }) // answers win: the usual look
+    expect(tiles[1].read).toBeUndefined()
+  })
+})
+
 describe('weekSoFar', () => {
   it('counts the days she studied, out of the ones that weren’t rest days', () => {
     const attempts = [...on(16, 30), ...on(17, 12), ...on(19, 4)]
     const tiles = weekTiles(input({ attempts, studyDays: { weekly: DEFAULT_STUDY_DAYS.weekly, dates: { '2026-11-18': 'rest' } } }))
     expect(weekSoFar(tiles, attempts, today)).toEqual({ studied: 3, days: 3 })
     expect(weekSoFar(weekTiles(input({ attempts })), attempts, today)).toEqual({ studied: 3, days: 4 })
+  })
+  it('counts a reading day as studied', () => {
+    const attempts = [...on(16, 30), ...on(17, 12), ...on(19, 4)]
+    expect(weekSoFar(weekTiles(input({ attempts })), attempts, today, new Map([['2026-11-18', 600]]))).toEqual({ studied: 4, days: 4 })
   })
 })

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChartNoAxesColumn, Check, Feather, GraduationCap, ListChecks, Minus, Moon, Play, type LucideIcon } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumn, Check, Feather, GraduationCap, ListChecks, Minus, Moon, Play, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog } from '@/components/Dialog'
 import { heroButtonClass } from '@/components/report'
@@ -30,6 +30,8 @@ const TILE_LOOK: Record<TileState, { box: string; mark: string }> = {
 function TileIcon({ tile }: { tile: WeekTile }) {
   const className = 'size-3.5'
   if (tile.mode === 'rest' && (tile.state === 'today' || tile.state === 'planned' || tile.state === 'rest')) return <Moon className={className} strokeWidth={3} />
+  // A day she only read in the Study Room: a book, so it's clear what she did.
+  if (tile.read) return <BookOpen className={className} strokeWidth={3} />
   switch (tile.state) {
     case 'done':
     case 'some':

@@ -70,7 +70,7 @@ A missed question comes back after **1 day**. Each right answer moves it up: **3
 ## 7. This week: full, light or rest days
 
 Seven tiles, Monday to Sunday, on top of the Plan page:
-- **Days that passed:** from her answers. Green check = reached the goal; outline check = some; dashed = no study; moon = a rest day she kept.
+- **Days that passed:** from her answers. Green check = reached the goal; outline check = some; dashed = no study; moon = a rest day she kept. A day she only read in the Study Room (5 minutes or more, no answers) shows as "some" with a **book** and "Read 32 min" (2026-12-01).
 - **Today:** the next task.
 - **Days ahead:** her choice, and for tomorrow what the plan will likely pick ("Learn MICRO"). Days ahead follow her scores, so they may change.
 
@@ -85,7 +85,7 @@ Tap today or a day ahead, then pick:
 - **"Every Saturday"** makes it a weekly choice. Otherwise it applies to that date only, and a one-off wins over the weekly choice.
 - **Up to 3 rest days a week** (Monday to Sunday), so "rest" can't turn into "stop". When a week already has 3, Rest is turned off for its other days (changed from one a week on 2026-11-20).
 - **Today can't be changed** once she has done something from today's plan.
-- **Streak:** a rest day with no answers is skipped. It doesn't add to the streak and doesn't break it.
+- **Streak:** a rest day with no answers is skipped. It doesn't add to the streak and doesn't break it. A day with **5 minutes or more of reading in the Study Room** counts as a study day (all sittings of the day added up; `lib/studyRoom/readingDays.ts`, 2026-12-01). The daily goal is still about answers.
 
 ## 8. Where the data is kept
 
@@ -115,7 +115,8 @@ The first time she opens the Plan page in a new week, last week's recap sits on 
   2. "Every one of them!" (studied every day that wasn't a rest day)
   3. "Back on track!" (after a quiet week)
   4. Otherwise "Keep it going."
-  - A week with no answers: "A quiet week. A fresh one starts today."
+  - A week with no answers: "A quiet week. A fresh one starts today." (A week she only read isn't "quiet": reading days count as study days.)
+- **Reading:** in a week she read in the Study Room, one line under the bars: "Plus 1 h 20 min reading in the Study Room".
 - **Four numbers:**
   - Questions answered and share answered right, each compared with the week before
   - Past mistakes fixed (passed the 14-day step that week)
