@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js'
+import { ALL_NEWS_IDS } from './whatsNew'
 import { supabase } from './supabase'
 
 // Her first name lives on the login account itself (Supabase "user metadata"), not in a table:
@@ -43,7 +44,8 @@ export function needsWelcome(user: Pick<User, 'user_metadata'> | null | undefine
 /** Remembers that she saw the welcome popup (saved or skipped), plus her name if she typed one. */
 export async function finishWelcome(name: string) {
   const trimmed = name.trim().slice(0, 40)
-  const data: Record<string, unknown> = { welcome_done: true }
+  // Everything in What's new is new to a new member anyway: mark it seen, so no second popup follows.
+  const data: Record<string, unknown> = { welcome_done: true, whats_new_seen: ALL_NEWS_IDS }
   if (trimmed !== '') data.first_name = trimmed
   const { error } = await supabase.auth.updateUser({ data })
   if (error) throw error

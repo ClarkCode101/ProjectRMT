@@ -171,7 +171,7 @@ export function AddPdfDialog({ open, onClose, userId, onAdded }: { open: boolean
 
         <p className="flex gap-2.5 rounded-xl bg-secondary/60 px-3.5 py-3 text-sm leading-snug">
           <Lock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          <span>The file stays on this device and only you can see it. What you’ve read is saved to your account, so on another device you just add the same file again.</span>
+          <span>The file stays on this device, only for you. Your progress is saved to your account.</span>
         </p>
 
         {error && (
@@ -272,7 +272,7 @@ function ChaptersCheck({
       <p className="flex gap-2.5 rounded-xl bg-secondary/60 px-3.5 py-3 text-sm leading-snug">
         <Scissors className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <span>
-          Want your own parts, like “Coag factors”? While reading, tap <b>New part</b> on the page where it starts.
+          Want your own parts? Tap <b>New part</b> while reading.
         </span>
       </p>
       {found && (

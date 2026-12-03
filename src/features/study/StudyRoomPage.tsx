@@ -391,9 +391,9 @@ function FileHero({
   return (
     <section aria-labelledby="file-heading" className="flex min-w-0 flex-col gap-4 rounded-3xl border-2 border-ink bg-card p-5 shadow-toon md:min-h-0 md:flex-1">
       <div className="flex items-start gap-4">
-        <Cover src={cover} name={file.name} color={color} />
+        <Cover src={cover} name={file.name} color={color} className="max-sm:h-20 max-sm:w-15" />
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 id="file-heading" className="text-xl leading-tight font-bold break-words">
+          <h2 id="file-heading" className="text-lg leading-tight font-bold break-words hyphens-auto sm:text-xl">
             {file.name}
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -409,7 +409,7 @@ function FileHero({
         </div>
         <div className="flex flex-col items-end gap-2">
           <p className="text-right">
-            <span className="block font-heading text-4xl leading-none font-bold tabular-nums">{percentLabel(shareRead(file.pagesRead, file.pageCount))}</span>
+            <span className="block font-heading text-3xl leading-none font-bold tabular-nums sm:text-4xl">{percentLabel(shareRead(file.pagesRead, file.pageCount))}</span>
             <span className="text-xs font-semibold text-muted-foreground">read</span>
           </p>
           <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="rounded-lg p-1.5 text-muted-foreground outline-none hover:bg-wrong-soft hover:text-wrong focus-visible:ring-3 focus-visible:ring-ring/40">

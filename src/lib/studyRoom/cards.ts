@@ -30,6 +30,18 @@ function endsSentence(text: string, i: number): boolean {
   return !/^(e\.g|i\.e|vs|no|fig|approx|ca|etc|dr|mr|ms|st)$/i.test(word)
 }
 
+const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch)
+/** Back to the start of the word `i` is in (a selection that began mid-word). */
+function wordStart(text: string, i: number): number {
+  while (i > 0 && isWordChar(text[i - 1]) && isWordChar(text[i])) i--
+  return i
+}
+/** Forward to the end of the word just before `i`. */
+function wordEnd(text: string, i: number): number {
+  while (i < text.length && isWordChar(text[i - 1]) && isWordChar(text[i])) i++
+  return i
+}
+
 /**
  * Grows a selection [start, end) in `text` to whole sentences: back to just after the previous sentence's end,
  * forward to this sentence's end. A card from half a sentence ("room temperature. ___ are generally") makes no
@@ -38,7 +50,9 @@ function endsSentence(text: string, i: number): boolean {
 export function growToSentences(text: string, start: number, end: number): { start: number; end: number } {
   let s = start
   while (s > 0 && start - s < MAX_GROW && !endsSentence(text, s - 1)) s--
-  if (start - s >= MAX_GROW) s = start
+  // No sentence end before it (a heading at the top of a page, the page's own header): only finish the word,
+  // instead of pulling in the page header and everything above.
+  if (start - s >= MAX_GROW || (s === 0 && !endsSentence(text, 0))) s = wordStart(text, start)
   while (s < start && /\s/.test(text[s])) s++
   // A list marker the selection didn't include ("7. A " in a question book's answers, "B. ") isn't part of the fact.
   const marker = /^(?:\d{1,3}[.)]\s+(?:[A-E]\s+(?=[A-Z(]))?|[A-E][.)]\s+)/.exec(text.slice(s))
@@ -48,7 +62,7 @@ export function growToSentences(text: string, start: number, end: number): { sta
   const lastChar = text.slice(start, end).trimEnd().length + start - 1
   if (!(lastChar >= start && endsSentence(text, lastChar))) {
     while (e < text.length && e - end < MAX_GROW && !endsSentence(text, e - 1)) e++
-    if (e - end >= MAX_GROW) e = end
+    if (e - end >= MAX_GROW || (e === text.length && !/[.!?]\s*$/.test(text))) e = wordEnd(text, end)
   }
   return { start: s, end: e }
 }

@@ -7,6 +7,9 @@ import { ShareKey } from '@/components/InstallHint'
 import { PageHeader } from '@/components/dashboard'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/authContext'
+import { WhatsNewSheet } from '@/features/home/WhatsNewSheet'
+import { WHATS_NEW, type WhatsNew } from '@/lib/whatsNew'
+import { useNavigate } from 'react-router'
 import { adminResetPassword, deleteMember, initials, lastStudiedLabel, listMembers, makeTempPassword, setMemberAccess, signInMethod, type Member } from '@/lib/access'
 import { isIosDevice, useInstall } from '@/lib/install'
 import { downloadBank, useBankStatus } from '@/lib/offline/bank'
@@ -1227,7 +1230,42 @@ export default function SettingsPage() {
         <Row label="App version" value={__APP_VERSION__} />
       </Group>
 
+      <WhatsNewGroup />
+
       <ResetProgress />
     </div>
+  )
+}
+
+/** Every What's new, newest first: "See it" opens the same sheet as on Home, for anyone who closed it too fast. */
+function WhatsNewGroup() {
+  const navigate = useNavigate()
+  const [open, setOpen] = useState<WhatsNew | null>(null)
+  return (
+    <>
+      <Group title="What’s new">
+        {WHATS_NEW.map((n) => (
+          <Row
+            key={n.id}
+            label={n.title.split(':')[0]}
+            value={
+              <>
+                {n.line}{' '}
+                <span className="text-muted-foreground">· {new Date(`${n.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              </>
+            }
+            action={<RowButton onClick={() => setOpen(n)}>See it</RowButton>}
+          />
+        ))}
+      </Group>
+      <WhatsNewSheet
+        news={open ? [open] : []}
+        onLater={() => setOpen(null)}
+        onTry={(n) => {
+          setOpen(null)
+          navigate(n.to)
+        }}
+      />
+    </>
   )
 }

@@ -105,4 +105,10 @@ describe('growToSentences', () => {
   it('keeps a selection that is already whole sentences', () => {
     expect(grown('Rh antibodies are generally immune IgG molecules.')).toBe('Rh antibodies are generally immune IgG molecules.')
   })
+  it('only finishes the words when there is no sentence end before or after (a heading at the top of a page)', () => {
+    const t = 'Turgeon Hematology Study Questions 1 | Page CHAPTER 1 SAFETY AND QUALITY IN THE LABORATORY'
+    const i = t.indexOf('APTER 1 SAFETY')
+    const r = growToSentences(t, i, i + 'APTER 1 SAFE'.length)
+    expect(t.slice(r.start, r.end)).toBe('CHAPTER 1 SAFETY')
+  })
 })

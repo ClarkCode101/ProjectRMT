@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
  * (no blue or gold) so it never competes with the choices or Next.
  * tone "dark" = on the mock exam's dark run bar.
  */
-export function ExitButton({ onClick, tone = 'light', className }: { onClick: () => void; tone?: 'light' | 'dark'; className?: string }) {
+export function ExitButton({ onClick, tone = 'light', className, compact = false }: { onClick: () => void; tone?: 'light' | 'dark'; className?: string; /** phones: just the X (screen readers still hear "Exit") */ compact?: boolean }) {
   return (
     <button
       type="button"
@@ -21,7 +21,7 @@ export function ExitButton({ onClick, tone = 'light', className }: { onClick: ()
       )}
     >
       <X className="size-4" strokeWidth={2.6} aria-hidden />
-      Exit
+      <span className={cn(compact && 'max-sm:sr-only')}>Exit</span>
     </button>
   )
 }

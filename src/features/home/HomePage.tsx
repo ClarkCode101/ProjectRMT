@@ -1,6 +1,6 @@
 import { CalendarClock, CircleCheck, Flame, Target } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Dialog } from '@/components/Dialog'
 import { FullPageMessage } from '@/components/FullPageMessage'
 import { NoteCard } from '@/components/NoteCard'
@@ -13,6 +13,8 @@ import { DEFAULT_DAILY_TARGET, useStudySettings } from '@/features/settings/api'
 import { DEFAULT_STUDY_DAYS, isRestDay } from '@/lib/studyDays'
 import { currentStreak, dailyActivity, type DayActivity } from '@/lib/activity'
 import { firstName, needsWelcome } from '@/lib/profile'
+import { markSeen as markNewsSeen, resetNewsForDev, seenIds, unseenNews, WHATS_NEW, type WhatsNew } from '@/lib/whatsNew'
+import { DevPanel } from '@/components/DevPanel'
 import { countdownLabel, daysUntil, milestoneKey, milestoneReached, pickNote } from '@/lib/planner'
 import { overallStats, PASSING_LABEL, PASSING_RATE, summarizePerformance, type SubjectSummary } from '@/lib/quiz'
 import { useSubjects, useTopics } from '@/lib/referenceData'
@@ -24,6 +26,7 @@ import { useAttemptHistory } from './api'
 import { BodyStage, NextUpBar } from './BodyExplorer'
 import { PlanBar } from './PlanBar'
 import { WelcomeDialog } from './WelcomeDialog'
+import { WhatsNewSheet } from './WhatsNewSheet'
 import { readinessGoal, STATUS_COLOR } from './organs'
 import { changedSince, makeSnapshot, readSnapshot, writeSnapshot } from './snapshot'
 
@@ -94,6 +97,20 @@ export default function HomePage() {
   // Welcome popup: once, for a new member with no name and no exam date yet (closed = hidden right away).
   const [welcomeClosed, setWelcomeClosed] = useState(false)
   const showWelcome = settings.isSuccess && !welcomeClosed && needsWelcome(user, settings.data.examDate)
+  // What's new: once per new feature, after the welcome (a new member has it all marked seen by the welcome).
+  const navigate = useNavigate()
+  const [newsClosed, setNewsClosed] = useState(false)
+  const news = settings.isSuccess && !showWelcome && !newsClosed ? unseenNews(seenIds(user)) : []
+  // DEV ONLY: the What's new sheet on demand, saving nothing (the real one is above).
+  const [devNews, setDevNews] = useState<WhatsNew[]>([])
+  function closeNews(goTo?: string) {
+    // The sheet closing calls this again with nothing left; saving an empty list then would undo the first save.
+    if (news.length === 0) return
+    setNewsClosed(true)
+    // Best effort, like the welcome: if it can't be saved (offline), it shows once more next time.
+    markNewsSeen(user, news.map((n) => n.id)).catch(() => undefined)
+    if (goTo) navigate(goTo)
+  }
   // The subject she tapped (card or organ); null = nothing tapped yet, so Next up shows the "Start here" one.
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [seenMilestones, setSeenMilestones] = useState(readSeen)
@@ -153,7 +170,7 @@ export default function HomePage() {
   const milestone = milestoneReached(streak, (days.at(-1)?.answered ?? 0) > 0)
   const milestoneSeenKey = milestone === null ? null : milestoneKey(milestone, now)
   // Never two popups at once: the welcome goes first.
-  const showMilestone = !showWelcome && milestoneSeenKey !== null && !seenMilestones.includes(milestoneSeenKey)
+  const showMilestone = !showWelcome && news.length === 0 && milestoneSeenKey !== null && !seenMilestones.includes(milestoneSeenKey)
   const milestoneNote = milestoneSeenKey ? pickNote(NOTES, 'streak', milestoneSeenKey) : null
 
   function closeMilestone() {
@@ -176,6 +193,23 @@ export default function HomePage() {
           The next step lives in ONE place only, Today's plan at the bottom. */}
       <header>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          {import.meta.env.DEV && (
+            <DevPanel
+              where="What's new (Home)"
+              actions={[
+                { label: 'Show What’s new now (saves nothing)', onClick: () => setDevNews([...WHATS_NEW]) },
+                { label: 'Show 2 news (1 of 2)', onClick: () => setDevNews([WHATS_NEW[0], { ...WHATS_NEW[0], id: 'dev-second', title: 'Second feature: an example' }]) },
+                {
+                  label: 'Reset What’s new on my account (sheet + NEW tag come back)',
+                  onClick: () => {
+                    resetNewsForDev()
+                      .then(() => setNewsClosed(false))
+                      .catch(() => window.alert('Couldn’t reset. Check your internet connection.'))
+                  },
+                },
+              ]}
+            />
+          )}
           <h1 className="text-2xl leading-tight font-bold">
             {greeting(now.getHours())}
             {name ? `, ${name}!` : '!'}
@@ -243,6 +277,8 @@ export default function HomePage() {
       )}
 
       {settings.isSuccess && <WelcomeDialog open={showWelcome} settings={settings.data} onDone={() => setWelcomeClosed(true)} />}
+      <WhatsNewSheet news={news} onLater={() => closeNews()} onTry={(item) => closeNews(item.to)} />
+      {import.meta.env.DEV && <WhatsNewSheet news={devNews} onLater={() => setDevNews([])} onTry={(item) => navigate(item.to)} />}
 
       {/* Streak milestone: a celebration with her note (once per milestone, on this device). */}
       <Dialog open={showMilestone} onClose={closeMilestone} labelledBy="milestone-heading">

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Layers, Moon, MoveHorizontal, RectangleVertical, Scissors, Sun } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Layers, Moon, MoveHorizontal, RectangleVertical, Scissors, Sun, ZoomIn } from 'lucide-react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
@@ -262,6 +262,10 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
   // Landscape iPad: a page as wide as the screen is twice as tall as it, so the whole page is the default there.
   const [fitChoice, setFitChoice] = useState<Fit | null>(readFit)
   const fit: Fit = fitChoice ?? (area.w > area.h ? 'page' : 'width')
+  // Phones: a book page as wide as a phone has tiny text, so it can be zoomed (and scrolled sideways). 1 = off.
+  const phone = area.w > 0 && area.w < 640
+  const [zoom, setZoom] = useState(1)
+  const zoomed = phone && zoom > 1
   function toggleFit() {
     const next: Fit = fit === 'page' ? 'width' : 'page'
     setFitChoice(next)
@@ -287,7 +291,10 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
         // The page's width on screen: the whole page fits (height too), or as wide as the screen allows.
         const size = await pageSize(pdf, page)
         const fitWidth = Math.min(area.w - 24, 920)
-        const width = Math.max(120, Math.floor(fit === 'page' ? Math.min(fitWidth, ((area.h - 40) * size.width) / size.height) : fitWidth))
+        // A phone always shows the page width (the whole page would be unreadable), zoomed if she chose to.
+        const width = phone
+          ? Math.floor(fitWidth * zoom)
+          : Math.max(120, Math.floor(fit === 'page' ? Math.min(fitWidth, ((area.h - 40) * size.width) / size.height) : fitWidth))
         const result = await renderPage(pdf, page, canvas, width)
         task = result.task
         if (cancelled) task.cancel()
@@ -312,7 +319,7 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
       cancelText?.()
       textLayer?.replaceChildren() // no old page's text over the new page while it draws
     }
-  }, [pdf, page, area, fit, summary])
+  }, [pdf, page, area, fit, phone, zoom, summary])
 
   // ---------- Cards from what she reads ----------
   const allCards = useStudyCards()
@@ -396,7 +403,8 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
     const dy = event.clientY - start.y
     // Swipe to turn is for fingers only: with a mouse or trackpad a drag is for selecting text (a drag that
     // started on a gap selects nothing, and must not turn the page). They have the arrows, the edges and the keys.
-    if (event.pointerType === 'touch' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    // Zoomed on a phone, a sideways swipe scrolls the page instead (the edges and arrows still turn it).
+    if (event.pointerType === 'touch' && !zoomed && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       go(dx < 0 ? page + 1 : page - 1)
       return
     }
@@ -477,19 +485,38 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
       {/* Top bar: leave, where she is (and the pages left in this chapter), dark mode, Finish */}
       <header className={cn('flex shrink-0 items-center gap-3 border-b px-3 pt-[env(safe-area-inset-top)] sm:px-5', dark ? 'border-white/10 bg-[#182227]' : 'border-border bg-card')}>
         <div className="flex h-16 w-full items-center gap-3">
-          <ExitButton onClick={() => void finish()} tone={dark ? 'dark' : 'light'} />
+          <ExitButton onClick={() => void finish()} tone={dark ? 'dark' : 'light'} compact />
           <div className="min-w-0 flex-1">
             <p className="truncate font-heading font-bold">{file.name}</p>
             <p className={cn('truncate text-sm', dark ? 'text-white/60' : 'text-muted-foreground')}>
-              {part?.title} · p. {page} of {file.pageCount}
-              {part && <> · {pagesLeft === 0 ? `${unit} read` : `${pagesLeft} ${pagesLeft === 1 ? 'page' : 'pages'} left in this ${unit}`}</>}
+              {/* Phones: just the page and what's left (the chapter's name is on the bar at the bottom). */}
+              <span className="max-sm:hidden">{part?.title} · </span>p. {page} of {file.pageCount}
+              {part && (
+                <>
+                  {' · '}
+                  {pagesLeft === 0 ? `${unit} read` : `${pagesLeft} ${pagesLeft === 1 ? 'page' : 'pages'} left`}
+                  <span className="max-sm:hidden">{pagesLeft === 0 ? '' : ` in this ${unit}`}</span>
+                </>
+              )}
             </p>
           </div>
           <button
             type="button"
+            onClick={() => {
+              touch()
+              setZoom((z) => (z === 1 ? 1.5 : z === 1.5 ? 2 : 1))
+            }}
+            aria-label={`Zoom: ${zoom === 1 ? 'off' : `${zoom} times`}. Tap to change`}
+            className={cn('flex h-11 items-center gap-1 rounded-xl border-2 px-2.5 font-heading text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40 sm:hidden', dark ? 'border-white/20' : 'border-ink bg-card', zoom > 1 && 'border-highlight bg-highlight-soft text-foreground')}
+          >
+            <ZoomIn className="size-5" aria-hidden />
+            {zoom > 1 && `${zoom}×`}
+          </button>
+          <button
+            type="button"
             onClick={toggleFit}
             aria-label={fit === 'page' ? 'Showing the whole page. Show it as wide as the screen' : 'Showing the page as wide as the screen. Show the whole page'}
-            className={cn('flex h-11 items-center gap-2 rounded-xl border-2 px-3 font-heading text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40', dark ? 'border-white/20' : 'border-ink bg-card')}
+            className={cn('flex h-11 items-center gap-2 rounded-xl border-2 px-3 font-heading text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40 max-sm:hidden', dark ? 'border-white/20' : 'border-ink bg-card')}
           >
             {fit === 'page' ? <RectangleVertical className="size-5" aria-hidden /> : <MoveHorizontal className="size-5" aria-hidden />}
             <span className="max-sm:hidden">{fit === 'page' ? 'Whole page' : 'Page width'}</span>
@@ -515,12 +542,12 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
       {/* The page */}
       <div
         ref={areaRef}
-        className="relative flex-1 touch-pan-y overflow-y-auto overscroll-contain"
+        className={cn('relative flex-1 overscroll-contain', zoomed ? 'overflow-auto' : 'touch-pan-y overflow-y-auto')}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onScroll={touch}
       >
-        <div className="flex min-h-full items-start justify-center px-3 py-4">
+        <div className={cn('flex min-h-full items-start px-3 py-4', zoomed ? 'w-max' : 'justify-center')}>
           <div className="relative" style={{ minHeight: pageHeight || undefined }}>
             <canvas
               ref={canvasRef}
@@ -569,7 +596,8 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
               'That’s a lot for one card. Select up to about three sentences.'
             ) : (
               <>
-                <span className="font-bold text-white">Selected.</span> Turn it into a card to remember it.
+                <span className="font-bold text-white">Selected.</span>
+                <span className="max-sm:hidden"> Turn it into a card to remember it.</span>
               </>
             )}
           </p>
@@ -603,8 +631,9 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
 
       {/* Bottom: the chapter map for the whole PDF (tap a chapter to jump to it) */}
       <footer className={cn('shrink-0 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6', dark ? 'border-white/10 bg-[#182227]' : 'border-border bg-card')}>
-        <div className="flex items-center gap-4">
-          <div className="min-w-0 flex-1">
+        {/* Phones: the map on its own line, the buttons under it (side by side they squeeze the map to nothing). */}
+        <div className="flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-2.5">
+          <div className="min-w-0 flex-1 max-sm:basis-full">
             {/* The map is too thin to tap one chapter on a tablet: the whole bar opens the list of chapters. */}
             <button
               type="button"
