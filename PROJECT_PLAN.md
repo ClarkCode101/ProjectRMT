@@ -814,7 +814,7 @@ The rail had 9 items. Practice, Mock exam and Flashcards (the three ways to **te
 
 ## 19. What's new — built 2026-12-02
 
-A sheet on Home, **once per new feature**, the first time a member opens the app after the update (`lib/whatsNew.ts`, `home/WhatsNewSheet.tsx`). The first one is the Study Room.
+A sheet on Home, **once per new feature**, the first time a member opens the app after the update (`lib/whatsNew.ts`, `home/WhatsNewSheet.tsx`). The first one is the Study Room; the second (2026-12-03) is **Review** ("Review: test yourself in one place", the page in miniature, Open Review), which also brings the Notify me row to every member.
 
 - The owner writes each entry in `WHATS_NEW` (newest first): id (never changed), date, title, one line, three points, where **Try** goes, a small picture. Several news are pages of one sheet ("1 of 2", Next / Skip), never pop-ups one after another.
 - What she saw and opened is kept **on her account** (user metadata `whats_new_seen`, `whats_new_tried`), so it doesn't come back on another device. Nothing to run in Supabase. A new member gets everything marked seen with the welcome popup.

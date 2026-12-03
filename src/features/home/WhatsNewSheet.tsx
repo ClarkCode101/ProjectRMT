@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, BookOpen, Check, Flame, Layers } from 'lucide-react'
+import { Bell, BookOpen, Check, ClipboardList, Flame, GalleryHorizontal, History, Layers } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog } from '@/components/Dialog'
 import { heroButtonClass } from '@/components/report'
@@ -9,7 +9,7 @@ import { canUsePush, pickPushSupport, pushNotAskedYet, turnOnPush } from '@/lib/
 import { cn } from '@/lib/utils'
 import type { WhatsNew } from '@/lib/whatsNew'
 
-const POINT_ICON = { book: BookOpen, cards: Layers, streak: Flame }
+const POINT_ICON = { book: BookOpen, cards: Layers, streak: Flame, swipe: GalleryHorizontal, waiting: ClipboardList, resume: History }
 
 /**
  * "What's new": slides up on Home once per new feature (like the welcome sheet, buttons in thumb reach).
@@ -36,6 +36,7 @@ export function WhatsNewSheet({ news, onLater, onTry }: { news: WhatsNew[]; onLa
           </div>
 
           {item.picture === 'study-room' && <StudyRoomPicture />}
+          {item.picture === 'review' && <ReviewPicture />}
 
           <ul className="space-y-3">
             {item.points.map((p) => {
@@ -122,6 +123,38 @@ function StudyRoomPicture() {
   )
 }
 
+/** The Review page in miniature: the tube rack picked in the middle, the lens and the exam booklet at the sides, the dots. */
+function ReviewPicture() {
+  const tubes: [string, number][] = [['#8A5A12', 42], ['', 0], ['#9C3A68', 30], ['', 0], ['#2F7D5B', 65], ['', 0]]
+  return (
+    <div aria-hidden className="relative flex h-40 items-end justify-center gap-6 overflow-hidden rounded-2xl border-2 border-ink/60 bg-[linear-gradient(135deg,#EAF6FA,#FFF7E6)] px-3 pt-3 pb-8 sm:gap-10 [@media(max-height:820px)]:h-32">
+      {/* the lens (Flashcards), waiting */}
+      <span className="relative mb-1 block size-14 scale-90 rounded-full border-4 border-[#0B4A60] bg-[radial-gradient(circle,#fff_30%,#dfe6ea)] opacity-50 sm:size-16">
+        <span className="absolute top-3 left-3 size-2.5 rounded-full border border-[#B85466] bg-[#E8909C]" />
+        <span className="absolute top-6 left-7 size-2.5 rounded-full border border-[#B85466] bg-[#E8909C]" />
+      </span>
+      {/* the rack (Practice), picked */}
+      <span className="flex items-end gap-1">
+        {tubes.map(([color, level], i) => (
+          <span key={i} className="relative block h-14 w-3 overflow-hidden rounded-b-full border-2 border-ink bg-card sm:h-16 sm:w-3.5">
+            {level > 0 && <span className="absolute inset-x-0 bottom-0" style={{ height: `${level}%`, background: color }} />}
+          </span>
+        ))}
+      </span>
+      {/* the booklet (Mock exam), waiting */}
+      <span className="mb-1 block h-14 w-11 scale-90 overflow-hidden rounded-md border-2 border-ink bg-card opacity-50 sm:h-16 sm:w-12">
+        <span className="block h-2 border-b-2 border-ink bg-[#9C3A68]" />
+        <span className="mt-1.5 block text-center text-[11px] font-black text-[#9C3A68]">BBIS</span>
+      </span>
+      <span className="absolute bottom-3 flex gap-1">
+        <span className="h-1.5 w-4 rounded-full bg-primary" />
+        <span className="size-1.5 rounded-full bg-border" />
+        <span className="size-1.5 rounded-full bg-border" />
+      </span>
+    </div>
+  )
+}
+
 /**
  * "Hear about the next one first": a quiet row under the buttons (never a second pop-up), right after she has
  * seen what a new feature is like. Only where notifications can work (on iPhone and iPad: from the Home Screen
@@ -150,7 +183,7 @@ function NotifyAsk() {
 
   return (
     <div className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-border px-3.5 py-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-primary max-sm:hidden">
         {step === 'on' ? <Check className="size-5" aria-hidden /> : <Bell className="size-5" aria-hidden />}
       </span>
       {step === 'on' ? (

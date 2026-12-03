@@ -4,7 +4,7 @@
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
-export type WhatsNewPoint = { icon: 'book' | 'cards' | 'streak'; title: string; text: string }
+export type WhatsNewPoint = { icon: 'book' | 'cards' | 'streak' | 'swipe' | 'waiting' | 'resume'; title: string; text: string }
 
 export type WhatsNew = {
   /** never change it once released: it's how "seen" is remembered */
@@ -19,11 +19,25 @@ export type WhatsNew = {
   to: string
   cta: string
   /** the small picture of the feature at the top of the sheet */
-  picture: 'study-room'
+  picture: 'study-room' | 'review'
 }
 
 /** Newest first. Adding one: a new entry at the top (and a picture in WhatsNewSheet.tsx if it needs a new one). */
 export const WHATS_NEW: readonly WhatsNew[] = [
+  {
+    id: 'review',
+    date: '2026-12-03',
+    title: 'Review: test yourself in one place',
+    line: 'Practice, Mock exam and Flashcards now live together, so your menu is shorter.',
+    points: [
+      { icon: 'swipe', title: 'One place to test yourself', text: 'Swipe to Practice, Mock exam or Flashcards.' },
+      { icon: 'waiting', title: 'See what’s waiting', text: 'Your score, the next paper and cards due, before you start.' },
+      { icon: 'resume', title: 'Starts where you left off', text: 'It opens on the one you used last.' },
+    ],
+    to: '/review',
+    cta: 'Open Review',
+    picture: 'review',
+  },
   {
     id: 'study-room',
     date: '2026-12-01',

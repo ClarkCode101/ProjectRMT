@@ -106,8 +106,12 @@ function AlertDot() {
 }
 
 /** A small gold "NEW" on a nav icon: a feature from What's new she hasn't opened yet. */
-function NewTag() {
-  return <span className="absolute -top-2 -right-3 rounded-full border-2 border-card bg-highlight px-1 text-[9px] leading-3 font-bold tracking-wide text-foreground" aria-hidden>NEW</span>
+function NewTag({ className }: { className?: string }) {
+  return (
+    <span className={cn('absolute -top-2 -right-3 rounded-full border-2 border-card bg-highlight px-1 text-[9px] leading-3 font-bold tracking-wide text-foreground', className)} aria-hidden>
+      NEW
+    </span>
+  )
 }
 
 /** One round icon in the floating rail. `alert` = show the red dot; `isNew` = the NEW tag. */
@@ -159,6 +163,7 @@ export function AppLayout() {
   const tried = triedIds(session?.user)
   const [today] = useState(() => new Date())
   const studyRoomNew = hasNewTag(STUDY_ROOM.to, tried, today)
+  const reviewNew = hasNewTag(REVIEW.to, tried, today)
   // A new version was pushed and is downloaded: the "New version ready" banner.
   const appUpdate = useAppUpdate()
   const { pathname } = useLocation()
@@ -224,7 +229,7 @@ export function AppLayout() {
               <RailLink item={HOME} />
               <RailLink item={PLAN} />
               <RailDivider />
-              <RailLink item={REVIEW} />
+              <RailLink item={REVIEW} isNew={reviewNew} />
               <RailLink item={STUDY_ROOM} isNew={studyRoomNew} />
               <RailDivider />
               <RailLink item={GAMES} alert={boardAlert} />
@@ -323,8 +328,10 @@ export function AppLayout() {
               <NavLink to={REVIEW.to} className={cn('group -mt-5 flex flex-col items-center gap-1 rounded-full text-xs', focusRing)}>
                 {({ isActive }) => (
                   <>
-                    <span className="flex size-14 items-center justify-center rounded-full border-[2.5px] border-ink bg-highlight text-foreground shadow-toon-sm ring-4 ring-background group-active:translate-y-[3px] group-active:shadow-none">
+                    <span className="relative flex size-14 items-center justify-center rounded-full border-[2.5px] border-ink bg-highlight text-foreground shadow-toon-sm ring-4 ring-background group-active:translate-y-[3px] group-active:shadow-none">
                       <GraduationCap className="size-6" aria-hidden />
+                      {/* blue here: gold on the gold button wouldn't show */}
+                      {reviewNew && <NewTag className="bg-primary text-primary-foreground" />}
                     </span>
                     <span className={cn(isActive || REVIEW_PATHS.some((p) => pathname.startsWith(p)) ? 'font-bold text-primary' : 'font-semibold text-foreground')}>Review</span>
                   </>
