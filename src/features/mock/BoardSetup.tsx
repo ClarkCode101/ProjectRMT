@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { BackToGames } from '@/features/games/BackToGames'
 import { Check, EyeOff, Info, Pause, Play, Target, Timer, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { CountPicker } from '@/components/CountPicker'
@@ -235,6 +236,7 @@ export function BoardSetup({ run, saved, starting, onStartRun, onStartPaper, onR
     >
       {/* a phone gets a shorter subtitle: one line instead of two */}
       <PageHeader
+        back={<BackToGames to="/review" label="Review" />}
         title="Mock exam"
         subtitle={
           <>

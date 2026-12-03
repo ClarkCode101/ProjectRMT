@@ -3,15 +3,12 @@ import {
   BookOpen,
   Ellipsis,
   Gamepad2,
+  GraduationCap,
   House,
-  Layers,
   Library,
   ListChecks,
   LogOut,
-  NotebookPen,
-  Play,
   Settings,
-  Timer,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -23,6 +20,7 @@ import { setUpdateBusy, switchOnPageChange, useAppUpdate } from '@/lib/appUpdate
 import { forgetBank } from '@/lib/offline/bank'
 import { useOfflineSync } from '@/lib/offline/useOfflineSync'
 import { useAnnouncePresence } from '@/lib/presence'
+import { hasNewTag, markTried, triedIds, WHATS_NEW } from '@/lib/whatsNew'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 import { Dialog } from './Dialog'
@@ -36,11 +34,11 @@ import { UpdateBanner } from './UpdateBanner'
 type NavItem = { to: string; label: string; icon: LucideIcon; alsoFor?: string[] }
 
 const HOME: NavItem = { to: '/', label: 'Home', icon: House }
-/** Today's plan in full (Home has a slim bar for it). On phones it's in More: the bottom bar is full. */
+/** Today's plan in full (Home has a slim bar for it). */
 const PLAN: NavItem = { to: '/plan', label: 'Plan', icon: ListChecks }
-const PRACTICE: NavItem = { to: '/practice', label: 'Practice', icon: NotebookPen }
-const MOCK: NavItem = { to: '/mock', label: 'Mock exam', icon: Timer }
-const FLASHCARDS: NavItem = { to: '/flashcards', label: 'Flashcards', icon: Layers }
+/** Practice, Mock exam and Flashcards, picked on the Review page. Lit up inside any of them too. */
+const REVIEW_PATHS = ['/practice', '/mock', '/flashcards']
+const REVIEW: NavItem = { to: '/review', label: 'Review', icon: GraduationCap, alsoFor: REVIEW_PATHS }
 /** Her own PDFs (migration 0048). Lit up in the reader too. */
 const STUDY_ROOM: NavItem = { to: '/study', label: 'Study Room', icon: BookOpen }
 /** Board Review and Last Card, picked on the Games page (PROJECT_PLAN.md §16). Lit up inside either game too. */
@@ -57,7 +55,7 @@ const sheetButtonClass =
   'flex h-12 w-full items-center gap-3 rounded-2xl border-2 border-ink bg-card px-4 font-heading font-semibold shadow-toon-sm transition-[transform,box-shadow,background-color] duration-75 active:translate-y-[3px] active:shadow-none'
 
 /** One tab in the phone's bottom bar. */
-function BarTab({ item }: { item: NavItem }) {
+function BarTab({ item, isNew = false }: { item: NavItem; isNew?: boolean }) {
   const Icon = item.icon
   return (
     <NavLink
@@ -69,7 +67,10 @@ function BarTab({ item }: { item: NavItem }) {
     >
       {({ isActive }) => (
         <>
-          <Icon className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+          <span className="relative">
+            <Icon className="size-5" strokeWidth={isActive ? 2.4 : 1.8} aria-hidden />
+            {isNew && <NewTag />}
+          </span>
           {item.label}
         </>
       )}
@@ -104,8 +105,13 @@ function AlertDot() {
   return <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-ink bg-wrong" aria-hidden />
 }
 
-/** One round icon in the floating rail. `alert` = show the red dot. */
-function RailLink({ item, alert = false }: { item: NavItem; alert?: boolean }) {
+/** A small gold "NEW" on a nav icon: a feature from What's new she hasn't opened yet. */
+function NewTag() {
+  return <span className="absolute -top-2 -right-3 rounded-full border-2 border-card bg-highlight px-1 text-[9px] leading-3 font-bold tracking-wide text-foreground" aria-hidden>NEW</span>
+}
+
+/** One round icon in the floating rail. `alert` = show the red dot; `isNew` = the NEW tag. */
+function RailLink({ item, alert = false, isNew = false }: { item: NavItem; alert?: boolean; isNew?: boolean }) {
   const Icon = item.icon
   const { pathname } = useLocation()
   const alsoActive = item.alsoFor?.some((path) => pathname.startsWith(path)) ?? false
@@ -113,7 +119,7 @@ function RailLink({ item, alert = false }: { item: NavItem; alert?: boolean }) {
     <NavLink
       to={item.to}
       end={item.to === '/'}
-      aria-label={alert ? `${item.label} (something is waiting)` : item.label}
+      aria-label={alert ? `${item.label} (something is waiting)` : isNew ? `${item.label} (new)` : item.label}
       className={({ isActive }) =>
         cn(
           'group relative flex size-11 items-center justify-center rounded-full border-2 transition-colors',
@@ -128,6 +134,7 @@ function RailLink({ item, alert = false }: { item: NavItem; alert?: boolean }) {
         <>
           <Icon className="size-5" strokeWidth={isActive || alsoActive ? 2.4 : 1.8} aria-hidden />
           {alert && <AlertDot />}
+          {isNew && !alert && <NewTag />}
           <Tooltip>{item.label}</Tooltip>
         </>
       )}
@@ -148,9 +155,20 @@ export function AppLayout() {
   const boardAlert = useBoardAlert(session?.user.id ?? null)
   // "I have the app open": the Board Review invite list shows only classmates who are online.
   useAnnouncePresence(session?.user.id ?? null)
+  // What's new: NEW on a new feature's nav item until she opens it once (then it's remembered on her account).
+  const tried = triedIds(session?.user)
+  const [today] = useState(() => new Date())
+  const studyRoomNew = hasNewTag(STUDY_ROOM.to, tried, today)
   // A new version was pushed and is downloaded: the "New version ready" banner.
   const appUpdate = useAppUpdate()
   const { pathname } = useLocation()
+  // Opening a new feature's page once takes its NEW tag away (best effort: offline, it just shows a while longer).
+  useEffect(() => {
+    const user = session?.user
+    if (!user) return
+    const opened = WHATS_NEW.find((n) => pathname.startsWith(n.to) && !triedIds(user).has(n.id))
+    if (opened) markTried(user, opened.id).catch(() => undefined)
+  }, [pathname, session?.user])
   // Moving to another page is a safe moment to start a waiting new version (the page she left is gone anyway).
   // Runs before the busy line below, so it still knows whether the page she LEFT was a quiz.
   useEffect(() => {
@@ -206,10 +224,8 @@ export function AppLayout() {
               <RailLink item={HOME} />
               <RailLink item={PLAN} />
               <RailDivider />
-              <RailLink item={PRACTICE} />
-              <RailLink item={MOCK} />
-              <RailLink item={FLASHCARDS} />
-              <RailLink item={STUDY_ROOM} />
+              <RailLink item={REVIEW} />
+              <RailLink item={STUDY_ROOM} isNew={studyRoomNew} />
               <RailDivider />
               <RailLink item={GAMES} alert={boardAlert} />
               <RailLink item={QUESTIONS} />
@@ -300,23 +316,23 @@ export function AppLayout() {
               <BarTab item={HOME} />
             </li>
             <li>
-              <BarTab item={FLASHCARDS} />
+              <BarTab item={PLAN} />
             </li>
             <li className="flex justify-center">
               {/* The main action: a raised gold button in the middle of the bar. */}
-              <NavLink to="/practice" className={cn('group -mt-5 flex flex-col items-center gap-1 rounded-full text-xs', focusRing)}>
+              <NavLink to={REVIEW.to} className={cn('group -mt-5 flex flex-col items-center gap-1 rounded-full text-xs', focusRing)}>
                 {({ isActive }) => (
                   <>
                     <span className="flex size-14 items-center justify-center rounded-full border-[2.5px] border-ink bg-highlight text-foreground shadow-toon-sm ring-4 ring-background group-active:translate-y-[3px] group-active:shadow-none">
-                      <Play className="size-6 fill-current" aria-hidden />
+                      <GraduationCap className="size-6" aria-hidden />
                     </span>
-                    <span className={cn(isActive ? 'font-bold text-primary' : 'font-semibold text-foreground')}>Practice</span>
+                    <span className={cn(isActive || REVIEW_PATHS.some((p) => pathname.startsWith(p)) ? 'font-bold text-primary' : 'font-semibold text-foreground')}>Review</span>
                   </>
                 )}
               </NavLink>
             </li>
             <li>
-              <BarTab item={MOCK} />
+              <BarTab item={STUDY_ROOM} isNew={studyRoomNew} />
             </li>
             <li>
               <button
@@ -346,22 +362,8 @@ export function AppLayout() {
           </div>
           {/*
             What doesn't fit in the phone's bottom bar, in the same groups and order as the rail on a tablet:
-            Today (Plan), Extra (Games, Questions, Community), then Account (Settings, Log out).
+            Extra (Games, Questions, Community), then Account (Settings, Log out).
           */}
-          <div className="space-y-2">
-            <SheetGroupLabel>Today</SheetGroupLabel>
-            <NavLink to="/plan" onClick={() => setMoreOpen(false)} className={cn(sheetButtonClass, 'hover:bg-secondary/40', focusRing)}>
-              <ListChecks className="size-5" aria-hidden />
-              Plan
-            </NavLink>
-          </div>
-          <div className="space-y-2">
-            <SheetGroupLabel>Study</SheetGroupLabel>
-            <NavLink to="/study" onClick={() => setMoreOpen(false)} className={cn(sheetButtonClass, 'hover:bg-secondary/40', focusRing)}>
-              <BookOpen className="size-5" aria-hidden />
-              Study Room
-            </NavLink>
-          </div>
           <div className="space-y-2">
             <SheetGroupLabel>Extra</SheetGroupLabel>
             <NavLink to="/games" onClick={() => setMoreOpen(false)} className={cn(sheetButtonClass, 'hover:bg-secondary/40', focusRing)}>

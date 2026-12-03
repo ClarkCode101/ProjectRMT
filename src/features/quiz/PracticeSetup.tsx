@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { BackToGames } from '@/features/games/BackToGames'
 import { Play, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -139,6 +140,7 @@ export function PracticeSetup({ onStart, starting, initialSubjectId = null, init
     // Tablet/computer: minus main's padding (pt-5 + pb-5 = 2.5rem). min-h: on a very short screen it scrolls instead of squashing.
     <div className="mx-auto flex h-[calc(100dvh-11rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-120 max-w-5xl flex-col gap-4 md:h-[calc(100dvh-2.5rem)] md:min-h-128 md:gap-5">
       <PageHeader
+        back={<BackToGames to="/review" label="Review" />}
         title="Practice"
         subtitle={
           <>

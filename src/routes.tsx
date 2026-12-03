@@ -18,6 +18,7 @@ const TeamRoomPage = lazy(() => import('@/features/board/TeamRoomPage'))
 const JoinTeamPage = lazy(() => import('@/features/board/JoinTeamPage'))
 const CardsPage = lazy(() => import('@/features/cards/CardsPage'))
 const GamesPage = lazy(() => import('@/features/games/GamesPage'))
+const ReviewPage = lazy(() => import('@/features/review/ReviewPage'))
 const ReferencePage = lazy(() => import('@/features/reference/ReferencePage'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
 const QuestionsPage = lazy(() => import('@/features/questions/QuestionsPage'))
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
       { path: '/mock', element: <MockPage /> },
       { path: '/flashcards', element: <FlashcardsPage /> },
       { path: '/games', element: <GamesPage /> },
+      { path: '/review', element: <ReviewPage /> },
       { path: '/board', element: <BoardPage /> },
       { path: '/board/team/:roomId', element: <TeamRoomPage /> },
       { path: '/board/join/:code', element: <JoinTeamPage /> },

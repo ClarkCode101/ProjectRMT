@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BackToGames } from '@/features/games/BackToGames'
 import { CalendarClock, House, Microscope, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -276,7 +277,7 @@ export default function FlashcardsPage() {
     // Phone: minus the top bar (3.5rem), main's padding (0.5 + 1.5rem) and the bottom nav (5.5rem).
     // Tablet/computer: minus main's padding (pt-5 + pb-5 = 2.5rem). min-h: on a very short screen it scrolls instead of squashing.
     <div className="mx-auto flex h-[calc(100dvh-11rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-120 max-w-5xl flex-col gap-3 md:h-[calc(100dvh-2.5rem)] md:min-h-128">
-      <PageHeader title="Flashcards" subtitle={book ? 'The cards in your book.' : 'Swipe the lens to choose a slide.'} />
+      <PageHeader back={<BackToGames to="/review" label="Review" />} title="Flashcards" subtitle={book ? 'The cards in your book.' : 'Swipe the lens to choose a slide.'} />
 
       {book ? (
         // ---------- Her book: one lens (no swiping), then its name and counts ----------

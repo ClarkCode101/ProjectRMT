@@ -449,6 +449,7 @@ mtle-reviewer/
 | `/login` | Login |
 | `/` | Home: countdown, streak, today's target, quick start buttons; Today's plan bar at the bottom |
 | `/plan` | Today's plan: This week, today's tasks, road to the exam, past mistakes, what you learned today (see [STUDY_PLAN.md](STUDY_PLAN.md)) |
+| `/review` | Review: pick Practice, Mock exam or Flashcards from a row you can swipe, like Games (§18) |
 | `/practice` | Source selector → practice quiz; also the per-subject / per-topic scores (the old `/dashboard` redirects here) |
 | `/mock` | Full Board: six papers one at a time → each paper's results (score, readings, trend) + review → the board's result. `/mock?book=ID`: a timed mock on one of her books |
 | `/flashcards` | Due cards (FSRS); a "My cards from the Study Room" row when she has some |
@@ -788,7 +789,35 @@ Members read **their own PDFs** (reviewers, book chapters, notes) inside the app
 ### Tested by using it (2026-12-01)
 Claude drove the app in a separate Edge window (Playwright) at iPad sizes, logged in by the owner, and fixed what it found: the whole page in landscape, half-sentence cards, "0% up from 0%", "Next: Front pages", the thin chapter map, a mouse drag turning the page, a runaway selection making a one-letter card. Still to check on a real iPad: touch selection (long-press) and the PDF staying after Safari closes.
 
+**Phones (checked 2026-12-03 at 390×844):** the reader has a zoom button (fit, 1.5×, 2×; while zoomed the page scrolls and swipe is off), a shorter subtitle, a footer that wraps, and Exit as an icon. The Study Room's cover and name are smaller. A selection that can't reach a sentence end stops at whole words.
+
 Files: `src/features/study/` (pages, dialogs, `api.ts`), `src/lib/studyRoom/` (`progress.ts`, `cards.ts`, `readingDays.ts`, `pdf.ts`, `deviceFiles.ts`; the pure ones are unit-tested).
+
+---
+
+## 18. Review page and the nav — built 2026-12-03
+
+The rail had 9 items. Practice, Mock exam and Flashcards (the three ways to **test yourself**) are now **one nav item, "Review"** (GraduationCap icon), like Games (§16). Asked by the owner: "pag samahin ... para hindi mahaba ang side bar ... naka carousel katulad nung sa games page".
+
+- **Rail (7):** Home, Plan | Review, Study Room | Games, Questions, Community. **Study Room stays its own item**: reading is a different job (long sessions, no score) and "Continue at p. N" should be one tap.
+- **Phone bottom bar:** Home, Plan, **Review** (the gold center button, was Practice), Study Room, More. More has Games, Questions, Community and Account.
+- **`/review` (`src/features/review/`):** the Games carousel (`GamePicker`, now generic: any slide id, the art and status line passed in, its own words "mode" / "Tap to start"). Each mode is an object with what's waiting under it:
+  - Practice: the six tubes; "Overall 42% · weakest: CC · 14 to review again".
+  - Mock exam: a small booklet of the next paper; "Full Board · paper 3 of 6 next: BBIS" (from the run saved on the device).
+  - Flashcards: the lens; "12 cards due · 4 from your PDFs", or "All caught up".
+  - Opens on the **last mode she used** (local storage, `review.ts`).
+- Practice, Mock exam and Flashcards **keep their pages and addresses**, with a **"‹ Review"** link above the title (`PageHeader`'s `back`). Review lights up inside any of them. **Today's plan still goes straight to each task**, never through this page.
+- Not shown yet: a paused mock paper on the Mock exam line.
+
+## 19. What's new — built 2026-12-02
+
+A sheet on Home, **once per new feature**, the first time a member opens the app after the update (`lib/whatsNew.ts`, `home/WhatsNewSheet.tsx`). The first one is the Study Room.
+
+- The owner writes each entry in `WHATS_NEW` (newest first): id (never changed), date, title, one line, three points, where **Try** goes, a small picture. Several news are pages of one sheet ("1 of 2", Next / Skip), never pop-ups one after another.
+- What she saw and opened is kept **on her account** (user metadata `whats_new_seen`, `whats_new_tried`), so it doesn't come back on another device. Nothing to run in Supabase. A new member gets everything marked seen with the welcome popup.
+- A gold **NEW** tag on the feature's nav item until she opens it, 30 days at most.
+- **Settings → What's new** lists every entry with "See it". The milestone popup waits until the sheet is closed.
+- **DEV only** (Home's DEV panel): show the sheet now, show 2 news, reset What's new on my account.
 
 ---
 

@@ -4,8 +4,15 @@ import { useAuth } from '@/features/auth/authContext'
 import { useMyInvites, useMyTeamRoom, type GameKind } from '@/features/board/teamApi'
 import { loadBoard } from '@/lib/boardSave'
 import { loadCards } from '@/lib/cardsSave'
-import { GamePicker, type GameSlide } from './GamePicker'
-import { boardStatus, cardsStatus, GAME_PATH, readLastGame, saveLastGame } from './games'
+import { GameArt, GamePicker, type GameSlide } from './GamePicker'
+import { boardStatus, cardsStatus, GAME_PATH, readLastGame, saveLastGame, type GameId, type GameStatus } from './games'
+
+/** "Paused · square 12…" for a game she can pick up again, else "New game · what it is". */
+function statusOf(status: GameStatus, blurb: string): Pick<GameSlide, 'status' | 'statusLabel'> {
+  return status.paused
+    ? { status: <><span className="font-bold text-[#9A5B00]">Paused</span> · {status.line}</>, statusLabel: `Paused: ${status.line}` }
+    : { status: <><span className="font-bold text-foreground">New game</span> · {blurb}</>, statusLabel: 'New game' }
+}
 
 // /games → every game in one place (PROJECT_PLAN.md §16): swipe to pick Board Review or Last Card,
 // then tap its card to open it (its start screen has Continue, New game and, for Board Review, the team games).
@@ -28,18 +35,16 @@ export default function GamesPage() {
     {
       id: 'board',
       title: 'Board Review',
-      blurb: 'Snakes and ladders through the six subjects. Answer right to move.',
-      status: boardStatus(board),
+      ...statusOf(boardStatus(board), 'Snakes and ladders through the six subjects. Answer right to move.'),
       alert: waitingFor('board') ? 'Team game waiting' : null,
-      art: { kind: 'board', layoutId: board?.layoutId ?? 0, token: board && !board.finished ? board.position : 1 },
+      art: <GameArt art={{ kind: 'board', layoutId: board?.layoutId ?? 0, token: board && !board.finished ? board.position : 1 }} />,
     },
     {
       id: 'cards',
       title: 'Last Card',
-      blurb: 'Match the subject or the number. Answer right to put a card down.',
-      status: cardsStatus(cards),
+      ...statusOf(cardsStatus(cards), 'Match the subject or the number. Answer right to put a card down.'),
       alert: waitingFor('cards') ? 'Team game waiting' : null,
-      art: { kind: 'cards' },
+      art: <GameArt art={{ kind: 'cards' }} />,
     },
   ]
 
@@ -51,10 +56,10 @@ export default function GamesPage() {
       <GamePicker
         games={games}
         initial={readLastGame()}
-        onShow={saveLastGame}
+        onShow={(id) => saveLastGame(id as GameId)}
         onOpen={(id) => {
-          saveLastGame(id)
-          navigate(GAME_PATH[id])
+          saveLastGame(id as GameId)
+          navigate(GAME_PATH[id as GameId])
         }}
       />
     </div>

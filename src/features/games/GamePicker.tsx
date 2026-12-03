@@ -1,11 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { layoutOf } from '@/lib/board'
 import type { Card } from '@/lib/cards'
 import { cn } from '@/lib/utils'
 import { BoardGrid } from '@/features/board/BoardGrid'
 import { CardBack, CardFace } from '@/features/cards/PlayingCard'
-import { DRAG_START_PX, dragTarget, type GameId, type GameStatus } from './games'
+import { DRAG_START_PX, dragTarget } from './games'
 
 // The Games page's row of games (PROJECT_PLAN.md §16), like a game's select screen: no boxes, just the game
 // itself (the board, a hand of cards) standing over its shadow. The one in the middle is "picked": it pops, then
@@ -13,26 +13,34 @@ import { DRAG_START_PX, dragTarget, type GameId, type GameStatus } from './games
 // Swipe on a tablet or phone, or press and drag with a mouse; on any device the arrows and dots do the same
 // (WCAG 2.5.1: never swipe-only).
 // Tapping the game in the middle opens it; tapping one at the side brings it to the middle first.
+// The Review page uses the same row for Practice, Mock exam and Flashcards (its own words: "mode", "Tap to start").
 
 export type GameSlide = {
-  id: GameId
+  id: string
   title: string
-  /** one line about the game, shown when there is no game to continue */
-  blurb: string
-  status: GameStatus
+  /** the line under the title (what's waiting) */
+  status: ReactNode
+  /** the same line as plain words, for screen readers */
+  statusLabel: string
   /** a red note, e.g. a team game waiting for her */
   alert: string | null
-  art: { kind: 'board'; layoutId: number; token: number } | { kind: 'cards' }
+  /** the object standing on the stage */
+  art: ReactNode
 }
 
 type Props = {
   games: readonly GameSlide[]
-  /** the game to show first (the last one she looked at) */
-  initial: GameId
-  /** a game came to the middle */
-  onShow: (id: GameId) => void
-  /** opens the game's start screen (Continue, New game, and for Board Review the team games) */
-  onOpen: (id: GameId) => void
+  /** the one to show first (the last one she looked at) */
+  initial: string
+  /** one came to the middle */
+  onShow: (id: string) => void
+  /** opens it (its start screen) */
+  onOpen: (id: string) => void
+  /** the row's name for screen readers, and what one slide is called ("Previous game") */
+  label?: string
+  noun?: string
+  /** under the picked one: what a tap does */
+  tapLabel?: string
 }
 
 function prefersReducedMotion() {
@@ -51,7 +59,7 @@ const SAMPLE_HAND: Card[] = [
 ]
 
 /** The game itself: the board with her token, or a fanned hand in front of the draw pile. */
-function Art({ art }: { art: GameSlide['art'] }) {
+export function GameArt({ art }: { art: { kind: 'board'; layoutId: number; token: number } | { kind: 'cards' } }) {
   if (art.kind === 'board') {
     return <BoardGrid tokenSquare={art.token} layout={layoutOf(art.layoutId)} style={{ width: 'min(26rem, 76vw)' }} />
   }
@@ -78,7 +86,7 @@ function Art({ art }: { art: GameSlide['art'] }) {
   )
 }
 
-export function GamePicker({ games, initial, onShow, onOpen }: Props) {
+export function GamePicker({ games, initial, onShow, onOpen, label = 'Games', noun = 'game', tapLabel = 'Tap to play' }: Props) {
   const trackRef = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState(() => Math.max(0, games.findIndex((g) => g.id === initial)))
 
@@ -165,9 +173,9 @@ export function GamePicker({ games, initial, onShow, onOpen }: Props) {
     'absolute top-[40%] z-10 hidden size-12 -translate-y-1/2 items-center justify-center rounded-full border-[2.5px] border-ink bg-card text-foreground shadow-toon-sm outline-none transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-0 md:flex'
 
   return (
-    <section aria-roledescription="carousel" aria-label="Games" className="flex flex-col gap-3 md:min-h-0 md:flex-1">
+    <section aria-roledescription="carousel" aria-label={label} className="flex flex-col gap-3 md:min-h-0 md:flex-1">
       <div className="relative md:min-h-0 md:flex-1">
-        <button type="button" className={cn(arrowClass, 'left-0')} onClick={() => show(active - 1)} disabled={active === 0} aria-label="Previous game">
+        <button type="button" className={cn(arrowClass, 'left-0')} onClick={() => show(active - 1)} disabled={active === 0} aria-label={`Previous ${noun}`}>
           <ChevronLeft className="size-6" aria-hidden />
         </button>
         <div
@@ -201,7 +209,7 @@ export function GamePicker({ games, initial, onShow, onOpen }: Props) {
                   type="button"
                   onClick={() => (isActive ? onOpen(game.id) : show(i))}
                   tabIndex={isActive ? undefined : -1}
-                  aria-label={`${game.title}. ${game.status.paused ? `Paused: ${game.status.line}` : 'New game'}${game.alert ? `. ${game.alert}` : ''}`}
+                  aria-label={`${game.title}. ${game.statusLabel}${game.alert ? `. ${game.alert}` : ''}`}
                   className="group flex w-full cursor-pointer flex-col items-center gap-4 rounded-3xl px-2 pt-6 pb-3 outline-none focus-visible:ring-4 focus-visible:ring-ring/40"
                 >
                   {/* The stage: the game standing over its shadow on the floor. */}
@@ -219,7 +227,7 @@ export function GamePicker({ games, initial, onShow, onOpen }: Props) {
                       className={cn('relative block transition-[opacity,scale] duration-300 motion-reduce:transition-none', isActive ? 'game-pick' : 'scale-[0.8] opacity-45')}
                     >
                       <span className={cn('block', isActive && 'game-float')}>
-                        <Art art={game.art} />
+                        {game.art}
                       </span>
                     </span>
                   </span>
@@ -235,12 +243,11 @@ export function GamePicker({ games, initial, onShow, onOpen }: Props) {
                       )}
                     </span>
                     <span className="max-w-full truncate text-sm text-muted-foreground tabular-nums">
-                      {game.status.paused ? <span className="font-bold text-[#9A5B00]">Paused</span> : <span className="font-bold text-foreground">New game</span>}
-                      {game.status.paused ? ` · ${game.status.line}` : ` · ${game.blurb}`}
+                      {game.status}
                     </span>
                     {/* Only on the picked game: what a tap does. */}
                     <span aria-hidden className={cn('mt-1 inline-flex items-center gap-1 font-heading text-sm font-bold text-primary', !isActive && 'invisible')}>
-                      Tap to play
+                      {tapLabel}
                       <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </span>
@@ -250,7 +257,7 @@ export function GamePicker({ games, initial, onShow, onOpen }: Props) {
           })}
           <div aria-hidden className="h-px shrink-0" style={{ width: `calc((100% - ${SLIDE_WIDTH}) / 2)` }} />
         </div>
-        <button type="button" className={cn(arrowClass, 'right-0')} onClick={() => show(active + 1)} disabled={active === games.length - 1} aria-label="Next game">
+        <button type="button" className={cn(arrowClass, 'right-0')} onClick={() => show(active + 1)} disabled={active === games.length - 1} aria-label={`Next ${noun}`}>
           <ChevronRight className="size-6" aria-hidden />
         </button>
       </div>

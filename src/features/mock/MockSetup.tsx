@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { BackToGames } from '@/features/games/BackToGames'
 import { EyeOff, Flag, Info, Play, Target, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { CountPicker } from '@/components/CountPicker'
@@ -59,7 +60,7 @@ export function MockSetup({ book, onStart, starting, saved, onResume, onDiscard,
       onSubmit={handleSubmit}
       className="mx-auto flex h-[calc(100dvh-11rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-136 max-w-5xl flex-col gap-3 md:h-[calc(100dvh-2.5rem)] md:min-h-144"
     >
-      <PageHeader title="Mock exam" subtitle="A timed run on your book. Answers after you submit." />
+      <PageHeader back={<BackToGames to="/review" label="Review" />} title="Mock exam" subtitle="A timed run on your book. Answers after you submit." />
 
       {/* ---------- Her book's cover in the middle ---------- */}
       <section aria-label="Your book" className="flex min-h-0 flex-1 items-center justify-center">
