@@ -287,6 +287,12 @@ function toStudyCard(row: CardRow): StudyCard {
   }
 }
 
+/** The reader's "make a card" tip was shown: never again, on any device (kept on her account, like What's new). */
+export async function markCardTipSeen(): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ data: { card_tip_seen: true } })
+  if (error) throw error
+}
+
 /** All her cards, oldest first (a card's place in its PDF is its page). */
 export const studyCardsOptions = queryOptions({
   queryKey: ['study-cards'],

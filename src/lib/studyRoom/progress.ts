@@ -255,6 +255,15 @@ export function hasChapters(parts: readonly Part[]): boolean {
   return parts.some((p) => !isRangeTitle(p.title))
 }
 
+/**
+ * "Chapter 3 of 38", or "Part 3 of 38" when the names carry their own numbers ("Ch 2 · Safety…"), so the
+ * two numbers never seem to disagree (the first chapter of a book of questions is often its "Chapter 2").
+ */
+export function partPosition(parts: readonly Part[], index: number, chapters: boolean): string {
+  const numbered = parts.some((p) => /^(ch(apter)?|unit|lesson|module|part)\.?\s*\d/i.test(p.title))
+  return `${chapters && !numbered ? 'Chapter' : 'Part'} ${index + 1} of ${parts.length}`
+}
+
 // ---------- Fixing the parts (Add a PDF, Edit chapters, New part while reading) ----------
 
 /** Parts whose name is just a page range get the range they cover now (after a split or a join). */

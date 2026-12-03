@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  partPosition,
   chapterMap,
   finePercentLabel,
   nextAfter,
@@ -351,5 +352,19 @@ describe('durationLabel', () => {
     expect(durationLabel(25 * 60)).toBe('25 min')
     expect(durationLabel(65 * 60)).toBe('1 h 5 min')
     expect(durationLabel(120 * 60)).toBe('2 h')
+  })
+})
+
+describe('partPosition', () => {
+  const part = (title: string) => ({ title, start: 1, end: 1 })
+  it('says Chapter when the names are plain titles', () => {
+    expect(partPosition([part('Hemostasis'), part('Immunology')], 0, true)).toBe('Chapter 1 of 2')
+  })
+  it('says Part when the names carry their own numbers, so they never disagree', () => {
+    expect(partPosition([part('Ch 2 · Safety'), part('Ch 3 · Specimens')], 0, true)).toBe('Part 1 of 2')
+    expect(partPosition([part('Chapter 5 Iron')], 0, true)).toBe('Part 1 of 1')
+  })
+  it('says Part for page-range parts', () => {
+    expect(partPosition([part('Pages 1–10'), part('Pages 11–20')], 1, false)).toBe('Part 2 of 2')
   })
 })

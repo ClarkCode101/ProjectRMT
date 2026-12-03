@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Layers, Moon, MoveHorizontal, RectangleVertical, Scissors, Sun, ZoomIn } from 'lucide-react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ExitButton } from '@/components/ExitButton'
@@ -12,15 +12,16 @@ import { getDeviceFile } from '@/lib/studyRoom/deviceFiles'
 import { cleanQuote, MAX_QUOTE_CHARS, pageRects, type Rect } from '@/lib/studyRoom/cards'
 import { openPdf, pageSize, renderPage, renderTextLayer, UnreadablePdfError } from '@/lib/studyRoom/pdf'
 import { keepSelectionTidy } from '@/lib/studyRoom/tidySelection'
-import { chapterMap, hasChapters, partIndexOf, readInPart, READ_AFTER_MS, resumePage } from '@/lib/studyRoom/progress'
+import { chapterMap, hasChapters, partIndexOf, partPosition, readInPart, READ_AFTER_MS, resumePage } from '@/lib/studyRoom/progress'
 import { cn } from '@/lib/utils'
-import { readingDaysOptions, saveProgress, saveSession, studyFilesOptions, useStudyCards, useStudyFiles, type StudyCard, type StudyFile } from './api'
+import { markCardTipSeen, readingDaysOptions, saveProgress, saveSession, studyCardsOptions, studyFilesOptions, useStudyCards, useStudyFiles, type StudyCard, type StudyFile } from './api'
+import { CardHowTo } from './CardHowTo'
 import { CardsSheet, CardViewDialog } from './CardsSheet'
 import { editDraft } from './cardDraft'
 import { MakeCardDialog, type CardDraft } from './MakeCardDialog'
 import { ChapterMap } from './ChapterMap'
 import { ChapterPicker } from './ChapterPicker'
-import { wholeSentences } from './sentenceSelection'
+import { selectFirstLine, wholeSentences } from './sentenceSelection'
 import { NewPartDialog } from './NewPartDialog'
 import { subjectColor } from './subjectColor'
 import { SessionReport, type SessionSummary } from './SessionReport'
@@ -324,6 +325,21 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
 
   // ---------- Cards from what she reads ----------
   const allCards = useStudyCards()
+  const cardsLoaded = useQuery(studyCardsOptions).isSuccess
+  // ---------- Teaching it: nothing on a page says its text can be selected ----------
+  // A coach card the first time she reads (once per account), and a gold dot on Cards until her first card.
+  const tipSeen = useAuth().session?.user.user_metadata?.card_tip_seen === true
+  const [tipClosed, setTipClosed] = useState(false)
+  const noCardsYet = cardsLoaded && allCards.length === 0
+  function closeTip() {
+    setTipClosed(true)
+    void markCardTipSeen().catch(() => {}) // offline: it shows once more next time, that's fine
+  }
+  /** Picks a line on the page and shows the real Make a card bar, so she does it once herself. */
+  function showMe() {
+    touch()
+    selectFirstLine(textRef.current)
+  }
   const pageRef = useRef(page)
   useEffect(() => {
     pageRef.current = page
@@ -572,6 +588,37 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
             <div ref={textRef} className="textLayer" />
           </div>
         </div>
+        {/* The first time she reads: how to make a card, in thumb reach, over the bottom of the page.
+            sticky + h-0: stays at the bottom of the view while the page scrolls, and adds no scroll height. */}
+        {!tipSeen && !tipClosed && noCardsYet && hasText && rendered === page && !selection && !draft && (
+          <div className="pointer-events-none sticky bottom-0 z-20 h-0">
+            <div
+              role="region"
+              aria-label="How to make a card"
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              className="pointer-events-auto absolute inset-x-3 bottom-3 mx-auto max-w-xl space-y-3 rounded-2xl border-[2.5px] border-ink bg-card p-4 text-foreground shadow-toon"
+            >
+              <p className="font-heading text-lg font-bold">Turn what you read into flashcards</p>
+              <CardHowTo />
+              <div className="grid gap-2.5 sm:grid-cols-[1fr_1.6fr]">
+                <button type="button" onClick={closeTip} className="h-12 rounded-xl border-2 border-border font-heading font-bold max-sm:order-2">
+                  Got it
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeTip()
+                    showMe()
+                  }}
+                  className="h-12 rounded-xl border-2 border-ink bg-highlight font-heading font-bold shadow-toon-sm active:translate-y-[3px] active:shadow-none"
+                >
+                  Try it on this page
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <EdgeButton side="left" disabled={page <= 1} onClick={() => go(page - 1)} dark={dark} />
         <EdgeButton side="right" disabled={page >= file.pageCount} onClick={() => go(page + 1)} dark={dark} />
       </div>
@@ -651,7 +698,7 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
               <ChapterMap segments={segments} color={color} size="sm" tone={dark ? 'dark' : 'light'} />
               <span className={cn('mt-2 flex justify-between gap-3 text-xs font-semibold', dark ? 'text-white/60' : 'text-muted-foreground')}>
                 <span className="truncate">
-                  {file.parts.length > 1 ? `${chapters ? 'Chapter' : 'Part'} ${currentIndex + 1} of ${file.parts.length} · ` : ''}
+                  {file.parts.length > 1 ? `${partPosition(file.parts, currentIndex, chapters)} · ` : ''}
                   {Math.floor(partShare * 100)}% read
                 </span>
                 {file.parts.length > 1 && <span className={cn('shrink-0 font-bold', dark ? 'text-white/80' : 'text-primary')}>{chapters ? 'Chapters' : 'Parts'} ›</span>}
@@ -682,6 +729,8 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
             <Layers className="size-4" aria-hidden />
             Cards
             {cards.length > 0 && <span className="absolute -top-2 -right-2 rounded-full border-2 border-ink bg-highlight px-1.5 text-[11px] leading-4 text-foreground tabular-nums">{cards.length}</span>}
+            {/* no cards anywhere yet: a gold dot says there's something to find here */}
+            {noCardsYet && <span className="absolute -top-1.5 -right-1.5 size-3.5 rounded-full border-2 border-card bg-highlight" aria-hidden />}
           </button>
         </div>
       </footer>
@@ -712,6 +761,10 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
         onType={() => {
           setCardsOpen(false)
           setDraft({ fileId: file.id, fileName: file.name, page, quote: null, rects: [] })
+        }}
+        onShowMe={() => {
+          setCardsOpen(false)
+          showMe()
         }}
         onEdit={(card) => {
           setCardsOpen(false)

@@ -1,8 +1,10 @@
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Dialog } from '@/components/Dialog'
 import { quietButtonClass } from '@/features/plan/planStyles'
+import { heroButtonClass } from '@/components/report'
 import { cn } from '@/lib/utils'
 import type { StudyCard } from './api'
+import { CardHowTo } from './CardHowTo'
 import { CardFront } from './CardFront'
 import { useDeleteCard } from './useDeleteCard'
 
@@ -18,6 +20,7 @@ export function CardsSheet({
   onClose,
   onGo,
   onType,
+  onShowMe,
   onEdit,
 }: {
   open: boolean
@@ -29,9 +32,13 @@ export function CardsSheet({
   onGo: (page: number) => void
   /** in the reader: type a card for the page she's on (left out in the Study Room) */
   onType?: () => void
+  /** in the reader: picks a line on the page so she can try Make a card */
+  onShowMe?: () => void
   onEdit: (card: StudyCard) => void
 }) {
   const sorted = [...cards].sort((a, b) => a.page - b.page || a.createdAt.localeCompare(b.createdAt))
+  // In the reader with no cards yet: the empty list teaches how to make one.
+  const teach = onType !== undefined && sorted.length === 0 && hasText
   return (
     // A list to look through, not a quick action: a centered window, its title and Close always in view,
     // and only the list scrolls inside (fixed header, scrollable body), however many cards there are.
@@ -53,20 +60,39 @@ export function CardsSheet({
             </button>
           </div>
           <p className="text-muted-foreground">
-            {!onType
+            {teach
+              ? 'None yet. Here’s how to make one:'
+              : !onType
               ? 'Tap a card to open its page. Fix or remove one with its buttons. To make a card, select a sentence while reading.'
               : hasText
                 ? 'Select a sentence on the page to make a card, or type one here.'
                 : 'This page is scanned, so type the card here.'}
           </p>
         </div>
-        {onType && (
-          <button type="button" onClick={onType} className={cn(quietButtonClass, 'w-full justify-start')}>
-            <Plus className="size-4" aria-hidden />
-            Type a card for p. {page}
-          </button>
+        {teach ? (
+          <>
+            <CardHowTo />
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <button type="button" onClick={onType} className={cn(quietButtonClass, 'h-12 max-sm:order-2')}>
+                <Plus className="size-4" aria-hidden />
+                Type a card for p. {page}
+              </button>
+              {onShowMe && (
+                <button type="button" onClick={onShowMe} className={cn(heroButtonClass, 'h-12 w-full focus-visible:ring-ring/50 sm:w-full')}>
+                  Show me on this page
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          onType && (
+            <button type="button" onClick={onType} className={cn(quietButtonClass, 'w-full justify-start')}>
+              <Plus className="size-4" aria-hidden />
+              Type a card for p. {page}
+            </button>
+          )
         )}
-        {sorted.length === 0 ? (
+        {teach ? null : sorted.length === 0 ? (
           <p className="rounded-2xl bg-secondary/50 px-4 py-6 text-center text-muted-foreground">No cards yet.</p>
         ) : (
           <ul className="max-h-[min(26rem,55dvh)] divide-y divide-border overflow-y-auto overscroll-contain rounded-2xl border-2 border-ink/60">

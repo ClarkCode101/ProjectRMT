@@ -73,3 +73,19 @@ function findIgnoringSpaces(text: string, needle: string): [number, number] | nu
   if (i === -1) return null
   return [at[i], at[i + flatNeedle.length - 1] + 1]
 }
+
+/**
+ * Selects the first line of body text on the page, so "Make a card" shows up for her to try (the real thing, once).
+ * A line of 25+ characters with small letters: titles and running headers are usually all capitals.
+ */
+export function selectFirstLine(layer: HTMLElement | null): boolean {
+  const lines = [...(layer?.querySelectorAll<HTMLElement>('span:not(.markedContent)') ?? [])]
+  const line = lines.find((s) => (s.textContent ?? '').trim().length >= 25 && /[a-z]/.test(s.textContent ?? '')) ?? lines.find((s) => (s.textContent ?? '').trim().length >= 25)
+  const selection = window.getSelection()
+  if (!line || !selection) return false
+  const range = document.createRange()
+  range.selectNodeContents(line)
+  selection.removeAllRanges()
+  selection.addRange(range)
+  return true
+}

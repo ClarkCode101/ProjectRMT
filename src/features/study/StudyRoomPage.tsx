@@ -21,6 +21,7 @@ import {
   readInPart,
   resumePage,
   shareRead,
+  partPosition,
 } from '@/lib/studyRoom/progress'
 import { cn } from '@/lib/utils'
 import { AddPdfDialog } from './AddPdfDialog'
@@ -453,7 +454,7 @@ function FileHero({
             <span className="font-bold text-foreground">{file.parts[currentIndex]?.title}</span> · {percentLabel(segments[currentIndex]?.read ?? 0)}
           </span>
           <span className="shrink-0">
-            {chapters ? 'Chapter' : 'Part'} {currentIndex + 1} of {file.parts.length}
+            {partPosition(file.parts, currentIndex, chapters)}
           </span>
         </p>
       </div>
