@@ -16,7 +16,7 @@ import { downloadBank, useBankStatus } from '@/lib/offline/bank'
 import { clearOutbox, usePendingAnswerCount } from '@/lib/offline/outbox'
 import { useOnline } from '@/lib/offline/useOfflineSync'
 import { countdownLabel, daysUntil, isValidDate } from '@/lib/planner'
-import { canUsePush, loadNewsPushStatus, loadPushState, pickPushSupport, sendNewsPush, sendTestPush, turnOffPush, turnOnPush } from '@/lib/push'
+import { canUsePush, loadNewsPushStatus, loadPushState, pickPushSupport, sendNewsPreview, sendNewsPush, sendTestPush, turnOffPush, turnOnPush } from '@/lib/push'
 import { newsPushMessage } from '@/lib/whatsNew'
 import {
   changePassword,
@@ -1266,7 +1266,7 @@ function WhatsNewGroup() {
           </Row>
         ))}
       </Group>
-      {isAdmin && <SendNewsDialog news={sending} devices={status.data?.devices ?? 0} onClose={() => setSending(null)} />}
+      {isAdmin && <SendNewsDialog key={sending?.id ?? 'none'} news={sending} devices={status.data?.devices ?? 0} onClose={() => setSending(null)} />}
       <WhatsNewSheet
         news={open ? [open] : []}
         onLater={() => setOpen(null)}
@@ -1303,7 +1303,23 @@ function SendNewsDialog({ news, devices, onClose }: { news: WhatsNew | null; dev
   const online = useOnline()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
+  const [previewed, setPreviewed] = useState(false)
   const message = news ? newsPushMessage(news) : null
+
+  /** "Send to my devices first": the same notification, only to her own devices; as often as she likes. */
+  async function preview() {
+    if (!news) return
+    setBusy(true)
+    setFailed(null)
+    try {
+      await sendNewsPreview(newsPushMessage(news))
+      setPreviewed(true)
+    } catch (err) {
+      setFailed(err instanceof Error && err.message.includes('No device') ? 'Turn on Notifications on one of your devices first (This device, above).' : 'Couldn’t send it. Check your internet connection and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function send() {
     if (!news) return
@@ -1337,6 +1353,16 @@ function SendNewsDialog({ news, devices, onClose }: { news: WhatsNew | null; dev
             <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">ProjectRMT · now</p>
             <p className="font-bold">{message.title}</p>
             <p className="text-sm">{message.body}</p>
+          </div>
+          {/* Try it on her own devices first: repeatable, members get nothing. */}
+          <div className="space-y-1.5">
+            <Button type="button" variant="outline" className="h-12 w-full gap-1.5 rounded-xl font-heading font-bold" disabled={busy || !online} onClick={() => void preview()}>
+              <BellRing className="size-4" aria-hidden />
+              Send to my devices first
+            </Button>
+            <p role="status" className={cn('text-sm', previewed ? 'font-semibold text-correct' : 'text-muted-foreground')}>
+              {previewed ? 'Sent to your devices. Check that it looks right, then send it to everyone.' : 'Only you get it. You can do this as many times as you like.'}
+            </p>
           </div>
           {failed && (
             <p role="alert" className="text-sm text-destructive">

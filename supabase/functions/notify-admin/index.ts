@@ -23,6 +23,8 @@ type Jobs = {
   news?: { id: string; title: string; body: string; url: string }[]
   /** every approved member's devices, only when there is news */
   everyone?: Subscription[]
+  /** "Send to my devices first" (migration 0051): each to the asking admin's devices */
+  previews?: { id: number; title: string; body: string; url: string; subscriptions: Subscription[] }[]
 }
 type Message = { title: string; body: string; url: string; tag: string }
 
@@ -70,6 +72,11 @@ Deno.serve(async (req) => {
     for (const news of jobs.news ?? []) {
       const message: Message = { title: news.title, body: news.body, url: news.url, tag: `news-${news.id}` }
       for (const sub of jobs.everyone ?? []) sends.push({ sub, message })
+    }
+    // A preview of one: only to the admin who asked.
+    for (const preview of jobs.previews ?? []) {
+      const message: Message = { title: preview.title, body: preview.body, url: preview.url, tag: `preview-${preview.id}` }
+      for (const sub of preview.subscriptions) sends.push({ sub, message })
     }
 
     let sent = 0

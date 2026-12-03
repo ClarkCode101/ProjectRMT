@@ -334,6 +334,11 @@ export type Database = {
         Args: Record<string, never>
         Returns: Json
       }
+      // migration 0051: the admin's preview on her own devices
+      send_news_preview: {
+        Args: { p_title: string; p_body: string; p_url: string }
+        Returns: undefined
+      }
       set_member_access: {
         Args: { p_user: string; p_status: 'approved' | 'declined' }
         Returns: undefined

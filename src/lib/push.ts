@@ -131,3 +131,9 @@ export async function sendNewsPush(news: { id: string; title: string; body: stri
   if (error) throw error
   return data as number
 }
+
+/** Sends the same notification to the admin's own devices only (migration 0051). Can be repeated; members get nothing. */
+export async function sendNewsPreview(news: { title: string; body: string; url: string }) {
+  const { error } = await supabase.rpc('send_news_preview', { p_title: news.title, p_body: news.body, p_url: news.url })
+  if (error) throw error
+}
