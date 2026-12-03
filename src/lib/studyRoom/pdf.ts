@@ -1,5 +1,6 @@
 // Opening a PDF in the browser for the Study Room (pdf.js, already used by the question upload).
 // The library is big, so it is downloaded only when a PDF is opened.
+import { appendEndOfContent } from './tidySelection'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { chaptersFromHeadings, hasChapters, PAGE_LINES, partsFor, type OutlineEntry, type PageLines, type Part } from './progress'
 
@@ -208,6 +209,7 @@ export async function renderTextLayer(pdf: PDFDocumentProxy, pageNumber: number,
   container.style.setProperty('--scale-factor', String(scale))
   const layer = new pdfjs.TextLayer({ textContentSource: content, container, viewport })
   await layer.render()
+  appendEndOfContent(container)
   return { hasText, cancel: () => layer.cancel() }
 }
 

@@ -11,6 +11,7 @@ import { setStudying } from '@/lib/presence'
 import { getDeviceFile } from '@/lib/studyRoom/deviceFiles'
 import { cleanQuote, MAX_QUOTE_CHARS, pageRects, type Rect } from '@/lib/studyRoom/cards'
 import { openPdf, pageSize, renderPage, renderTextLayer, UnreadablePdfError } from '@/lib/studyRoom/pdf'
+import { keepSelectionTidy } from '@/lib/studyRoom/tidySelection'
 import { chapterMap, hasChapters, partIndexOf, readInPart, READ_AFTER_MS, resumePage } from '@/lib/studyRoom/progress'
 import { cn } from '@/lib/utils'
 import { readingDaysOptions, saveProgress, saveSession, studyFilesOptions, useStudyCards, useStudyFiles, type StudyCard, type StudyFile } from './api'
@@ -355,6 +356,8 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
     document.addEventListener('selectionchange', onSelection)
     return () => document.removeEventListener('selectionchange', onSelection)
   }, [])
+  // A drag over empty space (between lines or columns) must not select the rest of the page.
+  useEffect(() => (textRef.current ? keepSelectionTidy(textRef.current) : undefined), [])
   function clearSelection() {
     window.getSelection()?.removeAllRanges()
     setSelection(null)
