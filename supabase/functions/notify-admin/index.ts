@@ -1,4 +1,5 @@
-// notify-admin: sends "New access request" to the admin's phone (Web Push). See migration 0040.
+// notify-admin: sends "New access request" to the admin's phone (Web Push, migration 0040), and a What's new
+// the admin chose to send to every member's device (migration 0050). The name stayed from the first job.
 //
 // The database pokes this function with an EMPTY body when someone new signs in (or the admin taps "Send test").
 // It never trusts the caller: it always asks the database what to send (claim_push_jobs, server key only),
@@ -18,6 +19,10 @@ type Jobs = {
   requests: { user_id: string; email: string | null; name: string | null }[]
   tests: string[]
   subscriptions: Subscription[]
+  /** What's new entries to send (each claimed once); missing before migration 0050 */
+  news?: { id: string; title: string; body: string; url: string }[]
+  /** every approved member's devices, only when there is news */
+  everyone?: Subscription[]
 }
 type Message = { title: string; body: string; url: string; tag: string }
 
@@ -59,6 +64,12 @@ Deno.serve(async (req) => {
         sub,
         message: { title: 'ProjectRMT', body: 'Test notification. You’ll get one like this when someone asks to join.', url: '/settings', tag: 'test' },
       })
+    }
+
+    // A What's new: to every member's device.
+    for (const news of jobs.news ?? []) {
+      const message: Message = { title: news.title, body: news.body, url: news.url, tag: `news-${news.id}` }
+      for (const sub of jobs.everyone ?? []) sends.push({ sub, message })
     }
 
     let sent = 0

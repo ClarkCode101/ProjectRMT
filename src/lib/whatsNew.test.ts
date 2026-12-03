@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { hasNewTag, seenIds, unseenNews } from './whatsNew'
+import { hasNewTag, newsPushMessage, seenIds, unseenNews } from './whatsNew'
 
 vi.mock('./supabase', () => ({ supabase: {} }))
 
@@ -24,5 +24,8 @@ describe('whatsNew', () => {
     expect(hasNewTag('/study', new Set(['b']), dec3, news)).toBe(false) // she opened it
     expect(hasNewTag('/home', new Set(), dec3, news)).toBe(false)
     expect(hasNewTag('/plan', new Set(), dec3, news)).toBe(false) // a month old
+  })
+  it('makes the notification from the entry: short title, its line, its page', () => {
+    expect(newsPushMessage({ ...news[0], title: 'Study Room: read your own reviewers', line: 'Read here.' })).toEqual({ id: 'b', title: 'New: Study Room', body: 'Read here.', url: '/study' })
   })
 })

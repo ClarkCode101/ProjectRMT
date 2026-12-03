@@ -1,8 +1,11 @@
-import { BookOpen, Flame, Layers } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Bell, BookOpen, Check, Flame, Layers } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog } from '@/components/Dialog'
 import { heroButtonClass } from '@/components/report'
 import { quietButtonClass } from '@/features/plan/planStyles'
+import { isIosDevice, useInstall } from '@/lib/install'
+import { canUsePush, pickPushSupport, pushNotAskedYet, turnOnPush } from '@/lib/push'
 import { cn } from '@/lib/utils'
 import type { WhatsNew } from '@/lib/whatsNew'
 
@@ -20,7 +23,7 @@ export function WhatsNewSheet({ news, onLater, onTry }: { news: WhatsNew[]; onLa
   return (
     <Dialog open={news.length > 0} onClose={onLater} labelledBy="whats-new-heading" variant="bottom" size="lg">
       {item && (
-        <div className="space-y-4">
+        <div className="space-y-4 [@media(max-height:820px)]:space-y-3">
           <p className="flex items-center gap-2 text-xs font-bold tracking-[0.12em] text-[#8A5A00] uppercase">
             <span className="rounded-full bg-highlight px-2 py-0.5 tracking-wide text-foreground">New</span>
             {news.length > 1 ? `${news.length} new things · ${page + 1} of ${news.length}` : 'In ProjectRMT'}
@@ -74,6 +77,7 @@ export function WhatsNewSheet({ news, onLater, onTry }: { news: WhatsNew[]; onLa
               </button>
             )}
           </div>
+          <NotifyAsk />
         </div>
       )}
     </Dialog>
@@ -84,7 +88,7 @@ export function WhatsNewSheet({ news, onLater, onTry }: { news: WhatsNew[]; onLa
 function StudyRoomPicture() {
   const map = [17, 60, 48, 60, 68, 27, 198, 73, 176]
   return (
-    <div aria-hidden className="relative flex h-48 gap-3 overflow-hidden rounded-2xl border-2 border-ink/60 bg-[linear-gradient(135deg,#EAF6FA,#FFF7E6)] p-3.5">
+    <div aria-hidden className="relative flex h-48 gap-3 overflow-hidden [@media(max-height:820px)]:h-36 rounded-2xl border-2 border-ink/60 bg-[linear-gradient(135deg,#EAF6FA,#FFF7E6)] p-3.5">
       <div className="flex w-12 shrink-0 flex-col items-center gap-2.5 rounded-xl border-2 border-ink/60 bg-card py-2.5">
         {['var(--primary)', '#9C3A68', '#A8303F'].map((c, i) => (
           <span key={c} className={cn('relative block h-8 w-6 overflow-hidden rounded-[2px_5px_5px_2px] border border-ink/70 bg-card', i === 0 && 'outline-2 outline-offset-2 outline-highlight')}>
@@ -96,7 +100,7 @@ function StudyRoomPicture() {
         <p className="text-sm font-bold">
           HARR 5TH ED <span className="font-normal text-muted-foreground">· 13 chapters · 41% read</span>
         </p>
-        <div className="flex h-2.5 gap-0.5">
+        <div className="flex h-2.5 shrink-0 gap-0.5">
           {map.map((w, i) => (
             <span key={i} className={cn('rounded-[3px]', i < 4 ? 'bg-primary' : 'bg-[#E6EDF1]', i === 3 && 'outline-2 outline-offset-1 outline-highlight')} style={{ flexGrow: w, flexBasis: 0 }} />
           ))}
@@ -114,6 +118,63 @@ function StudyRoomPicture() {
           The <span className="inline-block w-10 border-b-[3px] border-highlight align-baseline" /> antiglobulin test detects antibodies in the serum
         </p>
       </div>
+    </div>
+  )
+}
+
+/**
+ * "Hear about the next one first": a quiet row under the buttons (never a second pop-up), right after she has
+ * seen what a new feature is like. Only where notifications can work (on iPhone and iPad: from the Home Screen
+ * icon) and only until she answers the phone's own question. Notify me → the phone asks (Allow / Don't Allow).
+ */
+function NotifyAsk() {
+  const queryClient = useQueryClient()
+  const { mode } = useInstall()
+  const ready = pickPushSupport({ hasPush: canUsePush(), ios: isIosDevice(navigator.userAgent, navigator.maxTouchPoints), standalone: mode === 'installed' }) === 'ready'
+  // Read once: it stays shown after she answers, to say how it went.
+  const [notAsked] = useState(pushNotAskedYet)
+  const [step, setStep] = useState<'ask' | 'busy' | 'on' | 'failed' | 'done'>('ask')
+  if (!ready || !notAsked || step === 'done') return null
+
+  async function notifyMe() {
+    setStep('busy')
+    try {
+      const state = await turnOnPush() // must run right after the tap: the phone only asks then
+      setStep(state === 'on' ? 'on' : 'done')
+    } catch {
+      setStep('failed')
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ['push-state'] })
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-border px-3.5 py-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+        {step === 'on' ? <Check className="size-5" aria-hidden /> : <Bell className="size-5" aria-hidden />}
+      </span>
+      {step === 'on' ? (
+        <p role="status" className="text-sm font-bold text-correct">
+          You’re on the list. We’ll let you know when something new comes out.
+        </p>
+      ) : (
+        <>
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="block font-bold">Hear about the next one first</span>
+            <span className="block text-muted-foreground">
+              {step === 'failed' ? 'Couldn’t turn it on. Try again, or later in Settings.' : 'A notification when something new comes out. A few times a month at most.'}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => void notifyMe()}
+            disabled={step === 'busy'}
+            className="h-11 shrink-0 rounded-xl border-2 border-ink bg-card px-3.5 font-heading text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-60"
+          >
+            {step === 'busy' ? 'Turning on…' : 'Notify me'}
+          </button>
+        </>
+      )}
     </div>
   )
 }

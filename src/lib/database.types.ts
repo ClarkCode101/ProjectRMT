@@ -325,6 +325,15 @@ export type Database = {
         Args: { p_endpoint: string }
         Returns: undefined
       }
+      // migration 0050: the admin sends a What's new to every member's device
+      queue_news_push: {
+        Args: { p_news_id: string; p_title: string; p_body: string; p_url: string }
+        Returns: number
+      }
+      news_push_status: {
+        Args: Record<string, never>
+        Returns: Json
+      }
       set_member_access: {
         Args: { p_user: string; p_status: 'approved' | 'declined' }
         Returns: undefined

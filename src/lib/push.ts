@@ -1,11 +1,12 @@
 import { supabase } from './supabase'
 
 /**
- * Phone notifications for the admin (Web Push, migration 0040).
+ * Phone notifications (Web Push): the admin's "New access request" (migration 0040), and for every member a
+ * What's new the admin chose to send (migration 0050).
  *
- * Each phone is turned on separately: the phone gives us an address (a "subscription"), we save it, and the
- * Edge Function notify-admin sends to it when someone new asks to join. The service worker (public/push-sw.js)
- * shows the notification, even when the app is closed.
+ * Each device is turned on separately: it gives us an address (a "subscription"), we save it, and the Edge
+ * Function notify-admin sends to it. The service worker (public/push-sw.js) shows the notification, even when
+ * the app is closed.
  */
 
 /**
@@ -105,4 +106,28 @@ export async function sendTestPush() {
 
 export function canUsePush(): boolean {
   return hasPushApi()
+}
+
+/** True until she answers the phone's own question (Allow / Don't Allow) on this device. */
+export function pushNotAskedYet(): boolean {
+  return hasPushApi() && Notification.permission === 'default'
+}
+
+// ---------- The admin sends a What's new (migration 0050) ----------
+
+export type NewsPushStatus = { devices: number; sent: Map<string, { at: string; devices: number }> }
+
+/** How many devices have notifications on, and which What's new entries were already sent. Admin only. */
+export async function loadNewsPushStatus(): Promise<NewsPushStatus> {
+  const { data, error } = await supabase.rpc('news_push_status')
+  if (error) throw error
+  const raw = data as { devices: number; sent: { id: string; at: string; devices: number }[] }
+  return { devices: raw.devices, sent: new Map(raw.sent.map((s) => [s.id, { at: s.at, devices: s.devices }])) }
+}
+
+/** Sends one What's new to every member's device (once per entry). Returns how many devices it goes to. */
+export async function sendNewsPush(news: { id: string; title: string; body: string; url: string }): Promise<number> {
+  const { data, error } = await supabase.rpc('queue_news_push', { p_news_id: news.id, p_title: news.title, p_body: news.body, p_url: news.url })
+  if (error) throw error
+  return data as number
 }

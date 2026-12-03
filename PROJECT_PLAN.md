@@ -821,6 +821,7 @@ A sheet on Home, **once per new feature**, the first time a member opens the app
 - A gold **NEW** tag on the feature's nav item until she opens it, 30 days at most.
 - **Settings → What's new** lists every entry with "See it". The milestone popup waits until the sheet is closed.
 - **DEV only** (Home's DEV panel): show the sheet now, show 2 news, reset What's new on my account.
+- **Notifications (migration 0050, built 2026-12-03):** any member can turn notifications on per device (Settings → This device → Notifications, or **Notify me** in a quiet row at the bottom of the What's new sheet: asked only after she has seen a new feature, only where it can work — on iPhone/iPad from the Home Screen icon — and only until she answers the phone's own question). The admin sends: **Send notification** under each entry in Settings → What's new, a preview and a device count, once per entry (`news_pushes`). It reads "New: Study Room" + the entry's line and opens its page. Same pipe as the admin's access-request pushes (0040): `queue_news_push` pokes the Edge Function `notify-admin`, which claims the news in `claim_push_jobs` and sends it to every approved member's devices. Deploy the function before the first Send.
 
 ---
 

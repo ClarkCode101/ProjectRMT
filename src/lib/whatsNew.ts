@@ -82,6 +82,11 @@ export function markTried(user: Pick<User, 'user_metadata'> | null | undefined, 
   return addIds('whats_new_tried', triedIds(user), [id])
 }
 
+/** The notification the admin can send for one entry (migration 0050): "New: Study Room", its line, opens its page. */
+export function newsPushMessage(n: WhatsNew): { id: string; title: string; body: string; url: string } {
+  return { id: n.id, title: `New: ${n.title.split(':')[0]}`, body: n.line, url: n.to }
+}
+
 /** Every news id: a new member has them all marked seen with the welcome popup (it's all new to her anyway). */
 export const ALL_NEWS_IDS = WHATS_NEW.map((n) => n.id)
 

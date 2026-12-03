@@ -16,7 +16,8 @@ import { downloadBank, useBankStatus } from '@/lib/offline/bank'
 import { clearOutbox, usePendingAnswerCount } from '@/lib/offline/outbox'
 import { useOnline } from '@/lib/offline/useOfflineSync'
 import { countdownLabel, daysUntil, isValidDate } from '@/lib/planner'
-import { canUsePush, loadPushState, pickPushSupport, sendTestPush, turnOffPush, turnOnPush } from '@/lib/push'
+import { canUsePush, loadNewsPushStatus, loadPushState, pickPushSupport, sendNewsPush, sendTestPush, turnOffPush, turnOnPush } from '@/lib/push'
+import { newsPushMessage } from '@/lib/whatsNew'
 import {
   changePassword,
   firstName,
@@ -825,10 +826,12 @@ function AdminRow({ member, isYou }: { member: Member; isYou: boolean }) {
 }
 
 /**
- * "Notify me" (migration 0040): a notification on this phone when someone asks to join, even with the app closed.
- * Each device is turned on by itself. On iPhone it only works from the Home Screen icon.
+ * Notifications on this device, even with the app closed: new features the admin sends (migration 0050), and for
+ * the admin also new access requests (0040). Each device is turned on by itself. On iPhone and iPad it only works
+ * from the Home Screen icon.
  */
 function PushRow() {
+  const isAdmin = useAuth().access?.isAdmin ?? false
   const online = useOnline()
   const { mode } = useInstall()
   const support = pickPushSupport({
@@ -889,7 +892,7 @@ function PushRow() {
       </RowButton>
     )
   } else {
-    value = <span className="text-sm">Get a notification on this device when someone asks to join.</span>
+    value = <span className="text-sm">{isAdmin ? 'Get a notification on this device when something new comes out or someone asks to join.' : 'Get a notification on this device when something new comes out. A few times a month at most.'}</span>
     action = (
       <RowButton disabled={busy || !online} onClick={turnOn}>
         {busy ? 'Turning on…' : 'Turn on'}
@@ -898,10 +901,10 @@ function PushRow() {
   }
 
   return (
-    <Row label="Notify me" hint="New access requests" value={value} action={action}>
-      {(state.data === 'on' || note) && (
+    <Row label="Notifications" hint={isAdmin ? 'New features, access requests' : 'New features'} value={value} action={action}>
+      {((isAdmin && state.data === 'on') || note) && (
         <div className="flex flex-wrap items-center gap-3">
-          {state.data === 'on' && (
+          {isAdmin && state.data === 'on' && (
             <Button type="button" variant="outline" className="h-11 rounded-xl font-heading gap-1.5 px-4 font-bold" disabled={busy || !online} onClick={test}>
               <BellRing className="size-4" aria-hidden />
               Send test
@@ -1057,8 +1060,6 @@ function AccessGroup() {
             <span className="min-w-0 break-all">Deleted {deleted}.</span>
           </p>
         )}
-
-        <PushRow />
 
         {members.isSuccess && (
           <Row
@@ -1225,6 +1226,7 @@ export default function SettingsPage() {
       <Group title="This device">
         <DesignRow />
         <InstallRow />
+        <PushRow />
         <OfflineRow />
         {/* Which push is on this device: if someone says they see an old screen, compare this with the latest push. */}
         <Row label="App version" value={__APP_VERSION__} />
@@ -1240,7 +1242,10 @@ export default function SettingsPage() {
 /** Every What's new, newest first: "See it" opens the same sheet as on Home, for anyone who closed it too fast. */
 function WhatsNewGroup() {
   const navigate = useNavigate()
+  const isAdmin = useAuth().access?.isAdmin ?? false
   const [open, setOpen] = useState<WhatsNew | null>(null)
+  const [sending, setSending] = useState<WhatsNew | null>(null)
+  const status = useQuery({ queryKey: ['news-push-status'], queryFn: loadNewsPushStatus, enabled: isAdmin })
   return (
     <>
       <Group title="What’s new">
@@ -1255,9 +1260,13 @@ function WhatsNewGroup() {
               </>
             }
             action={<RowButton onClick={() => setOpen(n)}>See it</RowButton>}
-          />
+          >
+            {/* The owner sends it to every member's device, once (migration 0050). */}
+            {isAdmin && status.isSuccess && <NewsPushLine news={n} sent={status.data.sent.get(n.id)} onSend={() => setSending(n)} />}
+          </Row>
         ))}
       </Group>
+      {isAdmin && <SendNewsDialog news={sending} devices={status.data?.devices ?? 0} onClose={() => setSending(null)} />}
       <WhatsNewSheet
         news={open ? [open] : []}
         onLater={() => setOpen(null)}
@@ -1267,5 +1276,83 @@ function WhatsNewGroup() {
         }}
       />
     </>
+  )
+}
+
+/** Under a What's new row, for the admin: "Sent to 9 devices · Dec 3", or Send notification. */
+function NewsPushLine({ news, sent, onSend }: { news: WhatsNew; sent: { at: string; devices: number } | undefined; onSend: () => void }) {
+  if (sent) {
+    return (
+      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-correct">
+        <Check className="size-4" aria-hidden />
+        Notification sent to {sent.devices} {sent.devices === 1 ? 'device' : 'devices'} · {new Date(sent.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+      </p>
+    )
+  }
+  return (
+    <Button type="button" variant="outline" className="h-11 gap-1.5 rounded-xl px-4 font-heading font-bold" onClick={onSend} aria-label={`Send a notification about ${news.title}`}>
+      <BellRing className="size-4" aria-hidden />
+      Send notification
+    </Button>
+  )
+}
+
+/** The admin's confirm: what members will see, how many devices, one Send. Each entry goes out once. */
+function SendNewsDialog({ news, devices, onClose }: { news: WhatsNew | null; devices: number; onClose: () => void }) {
+  const queryClient = useQueryClient()
+  const online = useOnline()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const message = news ? newsPushMessage(news) : null
+
+  async function send() {
+    if (!news) return
+    setBusy(true)
+    setFailed(null)
+    try {
+      await sendNewsPush(newsPushMessage(news))
+      onClose()
+    } catch (err) {
+      setFailed(err instanceof Error && err.message.includes('Already sent') ? 'This one was already sent.' : 'Couldn’t send it. Check your internet connection and try again.')
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ['news-push-status'] })
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog open={news !== null} onClose={onClose} labelledBy="send-news-heading" variant="bottom">
+      {message && (
+        <div className="space-y-4">
+          <div>
+            <h2 id="send-news-heading" className="text-xl font-bold">
+              Send to members
+            </h2>
+            <p className="text-muted-foreground">
+              {devices === 0 ? 'No device has notifications on yet.' : `${devices} ${devices === 1 ? 'device has' : 'devices have'} notifications on.`} Each What’s new goes out once.
+            </p>
+          </div>
+          {/* What it looks like on their lock screen */}
+          <div className="rounded-2xl border-2 border-ink/60 bg-secondary/40 p-3.5">
+            <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">ProjectRMT · now</p>
+            <p className="font-bold">{message.title}</p>
+            <p className="text-sm">{message.body}</p>
+          </div>
+          {failed && (
+            <p role="alert" className="text-sm text-destructive">
+              {failed}
+            </p>
+          )}
+          <div className="grid gap-2.5 sm:grid-cols-[1fr_1.7fr]">
+            <Button type="button" variant="outline" className="h-12 rounded-xl font-heading font-bold max-sm:order-2" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" className="h-12 rounded-xl font-heading font-bold" disabled={busy || !online || devices === 0} onClick={() => void send()}>
+              {busy ? 'Sending…' : `Send to ${devices} ${devices === 1 ? 'device' : 'devices'}`}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Dialog>
   )
 }
