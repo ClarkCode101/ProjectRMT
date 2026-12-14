@@ -10,11 +10,11 @@ import { useMistakes } from '@/features/mistakes/api'
 import { TubeFigure } from '@/features/quiz/TubeFigure'
 import { tubeStatus } from '@/features/quiz/tube'
 import { useStudyCards } from '@/features/study/api'
-import { SUBJECT_COLOR } from '@/lib/books'
 import { BOARD_RUN_KEY, nextPaperIndex, parseBoardRun, type BoardRun } from '@/lib/boardRun'
 import { formatPercent, overallStats, summarizePerformance } from '@/lib/quiz'
 import { useSubjects, useTopics } from '@/lib/referenceData'
 import { dueNow } from '@/lib/studyRoom/cards'
+import { Booklet } from './Booklet'
 import { readLastMode, REVIEW_PATH, saveLastMode, type ReviewMode } from './review'
 
 // /review → the three ways to test yourself in one place (PROJECT_PLAN.md §10): the same swipe row as Games,
@@ -27,26 +27,6 @@ function readRun(): BoardRun | null {
   } catch {
     return null
   }
-}
-
-/** A small exam booklet (the Mock exam's cover, in miniature): the subject's band, which paper, its code. */
-function Booklet({ code, label }: { code: string; label: string }) {
-  const color = SUBJECT_COLOR[code] ?? '#0B6382'
-  return (
-    <span className="flex h-64 w-48 flex-col overflow-hidden rounded-2xl border-[3px] border-ink bg-card shadow-toon md:h-80 md:w-60">
-      <span className="h-4 shrink-0 border-b-[3px] border-ink" style={{ background: color }} />
-      <span className="flex flex-1 flex-col gap-3 p-4">
-        <span className="text-[11px] font-bold tracking-widest text-muted-foreground uppercase">{label}</span>
-        <span className="font-heading text-5xl leading-none font-bold md:text-6xl" style={{ color }}>
-          {code}
-        </span>
-        <span className="block h-2 rounded-full bg-border" />
-        <span className="block h-2 w-3/4 rounded-full bg-border" />
-        <span className="block h-2 w-5/6 rounded-full bg-border" />
-        <span className="mt-auto block h-3 rounded-full border-2 border-ink" style={{ background: `linear-gradient(90deg, ${color} 40%, transparent 40%)` }} />
-      </span>
-    </span>
-  )
 }
 
 export default function ReviewPage() {
@@ -95,7 +75,8 @@ export default function ReviewPage() {
       statusLabel: practiceParts.join(', '),
       alert: null,
       art: (
-        <span className="flex items-end gap-1.5 md:gap-2.5">
+        // Six tubes are wider than a phone's slide (and a 768px iPad's): shown smaller there so all six fit.
+        <span className="flex items-end gap-1.5 max-sm:scale-[0.7] md:gap-2.5 md:max-lg:scale-90">
           {summary.map((s) => (
             <TubeFigure key={s.subjectId} code={s.code} accuracy={s.accuracy} status={tubeStatus(s.accuracy, s.belowPassing)} animateFill={false} />
           ))}
@@ -117,7 +98,7 @@ export default function ReviewPage() {
       statusLabel: cardsLine,
       alert: null,
       art: (
-        <span className="block w-56 md:w-72">
+        <span className="block w-52 md:w-64 lg:w-72">
           <FieldOfView code="All" label={due > 0 ? `${due} due` : undefined} />
         </span>
       ),
