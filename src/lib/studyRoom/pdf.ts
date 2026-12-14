@@ -159,9 +159,17 @@ export async function inspectPdf(file: File, onProgress?: (done: number, total: 
 }
 
 /** A small picture of page 1 (the "cover" on the shelf), as a JPEG data URL. null if it can't be drawn. */
-export async function renderCover(pdf: PDFDocumentProxy, width = 180): Promise<string | null> {
+export function renderCover(pdf: PDFDocumentProxy, width = 180): Promise<string | null> {
+  return renderPagePicture(pdf, 1, width)
+}
+
+/**
+ * A small picture of one page, `width` pixels wide, as a JPEG data URL (the cover, and the Study Room's
+ * page pictures for a short PDF). null if it can't be drawn.
+ */
+export async function renderPagePicture(pdf: PDFDocumentProxy, pageNumber: number, width: number): Promise<string | null> {
   try {
-    const page = await pdf.getPage(1)
+    const page = await pdf.getPage(pageNumber)
     const base = page.getViewport({ scale: 1 })
     const viewport = page.getViewport({ scale: width / base.width })
     const canvas = document.createElement('canvas')

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Check, FileSearch, Layers, Lock, Pencil, Play, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router'
 import { Dialog } from '@/components/Dialog'
 import { FullPageMessage } from '@/components/FullPageMessage'
@@ -31,6 +31,7 @@ import { subjectColor } from './subjectColor'
 import { Cover } from './Cover'
 import { EditChaptersDialog } from './EditChaptersDialog'
 import { SavedNote } from './SavedNote'
+import { PAGE_GRID_MAX, PageGrid } from './PageGrid'
 import { CardsSheet } from './CardsSheet'
 import { editDraft } from './cardDraft'
 import { MakeCardDialog, type CardDraft } from './MakeCardDialog'
@@ -72,6 +73,8 @@ export default function StudyRoomPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pickedPart, setPickedPart] = useState<number | null>(null)
+  // A short PDF: the page she tapped to read from (null = where she left off).
+  const [pickedPage, setPickedPage] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [editingChapters, setEditingChapters] = useState(false)
@@ -86,6 +89,7 @@ export default function StudyRoomPage() {
   function selectFile(id: string) {
     setSelectedId(id)
     setPickedPart(null)
+    setPickedPage(null)
     setNotice(null)
   }
 
@@ -183,6 +187,8 @@ export default function StudyRoomPage() {
             onDevice={device.data ? device.data.onDevice.has(file.fingerprint) : true}
             pickedPart={pickedPart}
             onPickPart={setPickedPart}
+            pickedPage={pickedPage}
+            onPickPage={setPickedPage}
             onRemove={() => setRemoving(true)}
             onEditChapters={() => setEditingChapters(true)}
             onReattached={refresh}
@@ -237,6 +243,7 @@ export default function StudyRoomPage() {
         <StartBar
           file={file}
           pickedPart={pickedPart}
+          pickedPage={pickedPage}
           onStart={(page) => navigate(`/study/read/${file.id}?page=${page}`)}
         />
       )}
@@ -267,6 +274,7 @@ export default function StudyRoomPage() {
           onSaved={() => {
             setEditingChapters(false)
             setPickedPart(null)
+            setPickedPage(null)
             refresh()
           }}
         />
@@ -295,6 +303,7 @@ export default function StudyRoomPage() {
                     setRemoving(false)
                     setSelectedId(null)
                     setPickedPart(null)
+                    setPickedPage(null)
                     refresh()
                   } catch {
                     setNotice('Couldn’t remove it. Check your internet connection, then try again.')
@@ -343,7 +352,25 @@ function EmptyRoom({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-/** The PDF up front: cover, name, % read, the chapter map, and the chapter list. */
+/** Tablets and computers: the Study Room is one screen tall, so the page grid fits its box; phones scroll. */
+const TABLET_UP = '(min-width: 768px)'
+function useTabletUp() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(TABLET_UP)
+      query.addEventListener('change', onChange)
+      return () => query.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia(TABLET_UP).matches,
+  )
+}
+
+/**
+ * The PDF up front, like a book's page in a bookstore app (redesigned 2026-12-14: a short PDF left most of a
+ * one-screen card blank). From 1024px: a big cover on the left, the facts on the right. Narrower: a small
+ * cover beside the title. Then the % read and its bar; the pages themselves for a short PDF (PageGrid), the
+ * chapter map and list for a longer one; three small facts; Edit chapters and Remove (away from the %).
+ */
 function FileHero({
   file,
   userId,
@@ -351,6 +378,8 @@ function FileHero({
   onDevice,
   pickedPart,
   onPickPart,
+  pickedPage,
+  onPickPage,
   onRemove,
   onEditChapters,
   onReattached,
@@ -366,6 +395,8 @@ function FileHero({
   onDevice: boolean
   pickedPart: number | null
   onPickPart: (index: number) => void
+  pickedPage: number | null
+  onPickPage: (page: number) => void
   onRemove: () => void
   onEditChapters: () => void
   onReattached: () => void
@@ -381,6 +412,8 @@ function FileHero({
   const currentIndex = partIndexOf(file.parts, resume)
   const chapters = hasChapters(file.parts)
   const listRef = useRef<HTMLOListElement>(null)
+  const tabletUp = useTabletUp()
+  const short = file.pageCount <= PAGE_GRID_MAX
 
   // Show where she is in a long chapter list.
   useEffect(() => {
@@ -390,120 +423,161 @@ function FileHero({
 
   const selected = pickedPart ?? currentIndex
   const unit = chapters ? 'chapters' : file.parts.length === 1 ? 'part' : 'parts'
+  const readCount = Math.min(file.pagesRead.size, file.pageCount)
+  const left = file.pageCount - readCount
+  const factClass = 'rounded-2xl border-2 border-ink/60 px-3 py-2 text-left lg:py-1.5'
 
-  return (
-    <section aria-labelledby="file-heading" className="flex min-w-0 flex-col gap-4 rounded-3xl border-2 border-ink bg-card p-5 shadow-toon md:min-h-0 md:flex-1">
-      <div className="flex items-start gap-4">
-        <Cover src={cover} name={file.name} color={color} className="max-sm:h-20 max-sm:w-15" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 id="file-heading" className="text-lg leading-tight font-bold break-words hyphens-auto sm:text-xl">
-            {file.name}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            <span className="mr-1.5 rounded-md px-1.5 py-px text-xs font-bold text-white" style={{ background: color }}>
-              {file.subject === 'MIXED' ? 'Mixed' : file.subject}
-            </span>
-            {file.pageCount} pages · {file.parts.length} {file.parts.length === 1 ? (chapters ? 'chapter' : 'part') : unit}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {lastReadLabel(file)}
-            {file.readingSeconds >= 60 && ` · ${durationLabel(file.readingSeconds)} so far`}
-          </p>
+  // Three small facts (time spent, pages to go, her cards from this PDF: tap to see them), then Edit chapters
+  // and Remove (away from the %). From 1024px they stand under the big cover, so the pages get the height.
+  const footer = (
+    <>
+      {/* Three small facts: time spent, pages to go, and her cards from this PDF (tap: see them). */}
+      <div className="grid shrink-0 grid-cols-3 gap-2 lg:grid-cols-1">
+        <div className={factClass}>
+          <span className="block font-heading text-lg leading-tight font-bold tabular-nums sm:text-xl">{file.readingSeconds < 60 ? (file.readingSeconds === 0 ? '0 min' : '<1 min') : durationLabel(file.readingSeconds)}</span>
+          <span className="block text-xs text-muted-foreground">reading time</span>
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <p className="text-right">
-            <span className="block font-heading text-3xl leading-none font-bold tabular-nums sm:text-4xl">{percentLabel(shareRead(file.pagesRead, file.pageCount))}</span>
-            <span className="text-xs font-semibold text-muted-foreground">read</span>
-          </p>
-          <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="rounded-lg p-1.5 text-muted-foreground outline-none hover:bg-wrong-soft hover:text-wrong focus-visible:ring-3 focus-visible:ring-ring/40">
-            <Trash2 className="size-4" aria-hidden />
-          </button>
+        <div className={factClass}>
+          <span className="block font-heading text-lg leading-tight font-bold tabular-nums sm:text-xl">{left === 0 ? 'All read' : left}</span>
+          <span className="block text-xs text-muted-foreground">{left === 0 ? 'every page' : left === 1 ? 'page left' : 'pages left'}</span>
         </div>
+        <button type="button" onClick={onCards} className={cn(factClass, 'outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/40')}>
+          <span className="block font-heading text-lg leading-tight font-bold tabular-nums sm:text-xl">{cardCount}</span>
+          <span className="block text-xs text-muted-foreground">{cardCount === 1 ? 'card made' : 'cards made'}</span>
+        </button>
       </div>
 
-      {notice && <p className="rounded-xl bg-correct-soft px-3.5 py-2.5 text-sm font-semibold text-correct">{notice}</p>}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" onClick={onEditChapters} className="flex items-center gap-1.5 text-sm font-bold text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/40">
+          <Pencil className="size-3.5" aria-hidden />
+          {chapters ? 'Edit chapters' : 'Split into your own parts'}
+        </button>
+        <button type="button" onClick={onRemove} className="flex items-center gap-1.5 text-sm font-bold text-wrong outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/40">
+          <Trash2 className="size-3.5" aria-hidden />
+          Remove
+        </button>
+      </div>
+    </>
+  )
 
-      {/* Cards she made from this PDF: how many are due, and Review (white, so Continue stays the main action). */}
-      {cardCount > 0 && (
-        <div className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink/60 bg-highlight-soft px-3.5 py-2.5">
-          {/* Tap here to see, edit or delete the cards, without opening the PDF. */}
-          <button type="button" onClick={onCards} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left outline-none hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/40">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-highlight font-heading font-bold tabular-nums">{cardCount}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">
-                {cardCount} {cardCount === 1 ? 'card' : 'cards'} from this PDF
+  return (
+    // md:overflow-y-auto: the last resort on a very short window (or zoomed far in): the card scrolls inside
+    // instead of spilling over Continue.
+    <section aria-labelledby="file-heading" className="flex min-w-0 flex-col gap-4 rounded-3xl border-2 border-ink bg-card p-4 shadow-toon sm:p-5 md:min-h-0 md:flex-1 md:overflow-y-auto lg:flex-row lg:gap-6">
+      {/* From 1024px: the cover, big, on the left (it fills the height a short PDF would leave blank). */}
+      {/* The cover takes what the facts under it leave: on a short screen (or zoomed in) it gets shorter (its top
+          stays in view) instead of pushing Remove out of the card. */}
+      <div className="hidden min-h-0 w-44 shrink-0 flex-col gap-3 lg:flex xl:w-52">
+        <div className="min-h-16 flex-1">
+          <Cover src={cover} name={file.name} color={color} className="aspect-[3/4] h-auto max-h-full w-full" />
+        </div>
+        <div className="flex shrink-0 flex-col gap-2.5">{footer}</div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-4 md:min-h-0">
+        <div className="flex items-start gap-4">
+          <Cover src={cover} name={file.name} color={color} className="max-sm:h-24 max-sm:w-18 lg:hidden" />
+          <div className="min-w-0 flex-1">
+            <h2 id="file-heading" className="text-lg leading-tight font-bold break-words hyphens-auto sm:text-xl lg:text-2xl">
+              {file.name}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <span className="mr-1.5 rounded-md px-1.5 py-px text-xs font-bold text-white" style={{ background: color }}>
+                {file.subject === 'MIXED' ? 'Mixed' : file.subject}
               </span>
-              <span className="block text-sm text-muted-foreground">
-                {dueCount > 0 ? `${dueCount} due now` : 'None due now'} · <span className="font-semibold text-primary">See all</span>
+              {file.pageCount} pages{file.parts.length > 1 ? ` · ${file.parts.length} ${unit}` : ''} · {lastReadLabel(file).replace(/^Last read/, 'last read').replace(/^Not started yet/, 'not started yet')}
+            </p>
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-2.5">
+              <span className="font-heading text-4xl leading-none font-bold tabular-nums sm:text-5xl">{percentLabel(shareRead(file.pagesRead, file.pageCount))}</span>
+              <span className="text-sm font-semibold text-muted-foreground">
+                read · {readCount} of {file.pageCount} pages
               </span>
+            </p>
+            <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-[#E6EDF1]" aria-hidden>
+              <span className="block h-full rounded-full" style={{ width: `${shareRead(file.pagesRead, file.pageCount) * 100}%`, background: color }} />
             </span>
-          </button>
-          {dueCount > 0 && (
+          </div>
+        </div>
+
+        {notice && <p className="rounded-xl bg-correct-soft px-3.5 py-2.5 text-sm font-semibold text-correct">{notice}</p>}
+
+        {/* Cards from this PDF that are due: Review (white, so Continue stays the main action). */}
+        {dueCount > 0 && (
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink/60 bg-highlight-soft px-3.5 py-2.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-highlight font-heading font-bold tabular-nums">{dueCount}</span>
+            <span className="min-w-0 flex-1 font-bold">
+              {dueCount} {dueCount === 1 ? 'card' : 'cards'} due from this PDF
+            </span>
             <button type="button" onClick={onReview} className={cn(quietButtonClass, 'shrink-0')}>
               <Layers className="size-4" aria-hidden />
               Review {dueCount}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* One part only (a short PDF): no chapter bar or "Part 1 of 1" (the % at the top says it all). */}
-      {file.parts.length > 1 && (
-      <div className="space-y-2">
-        <ChapterMap segments={segments} color={color} onPick={onPickPart} />
-        <p className="flex justify-between gap-3 text-sm text-muted-foreground">
-          <span className="min-w-0 truncate">
-            <span className="font-bold text-foreground">{file.parts[currentIndex]?.title}</span> · {percentLabel(segments[currentIndex]?.read ?? 0)}
-          </span>
-          <span className="shrink-0">
-            {partPosition(file.parts, currentIndex, chapters)}
-          </span>
-        </p>
-      </div>
-      )}
+        {!onDevice && <Reattach file={file} userId={userId} onDone={onReattached} />}
 
-      {!onDevice && <Reattach file={file} userId={userId} onDone={onReattached} />}
-
-      {file.parts.length > 1 && (
-        <ol ref={listRef} className="max-h-64 divide-y divide-border overflow-y-auto rounded-2xl border-2 border-ink/60 md:max-h-none md:min-h-0 md:flex-1" aria-label={chapters ? 'Chapters' : 'Parts'}>
-          {file.parts.map((part, i) => {
-            const pages = part.end - part.start + 1
-            const read = readInPart(part, file.pagesRead)
-            const done = read === pages
-            const isCurrent = i === currentIndex
-            return (
-              <li key={i} data-current={isCurrent}>
-                <button
-                  type="button"
-                  onClick={() => onPickPart(i)}
-                  aria-pressed={selected === i}
-                  className={cn('flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-secondary/40 focus-visible:bg-secondary/60', selected === i && 'bg-highlight-soft')}
-                >
-                  <span className="w-7 shrink-0 text-sm font-bold text-muted-foreground tabular-nums">{i + 1}</span>
-                  <span className={cn('min-w-0 flex-1 truncate', isCurrent && 'font-bold')}>{part.title}</span>
-                  <span
-                    className={cn(
-                      'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums',
-                      done ? 'bg-correct-soft text-correct' : isCurrent ? 'bg-highlight-soft text-[#8A5A00]' : 'bg-secondary text-muted-foreground',
-                    )}
-                  >
-                    {done ? 'Done' : isCurrent ? `At p. ${resume}` : read > 0 ? `${Math.floor((read / pages) * 100)}% read` : `${pages} ${pages === 1 ? 'page' : 'pages'}`}
+        {short ? (
+          // A short PDF: its pages, to see what's read and tap where to start.
+          <div className="flex flex-col gap-1 md:min-h-0 md:flex-1">
+            <p className="flex justify-between gap-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              Pages
+              <span className="tracking-normal text-primary normal-case">Tap a page to read from it</span>
+            </p>
+            <PageGrid file={file} userId={userId} onDevice={onDevice} resume={resume} selected={pickedPage ?? resume} bounded={tabletUp} onPick={onPickPage} />
+          </div>
+        ) : (
+          <>
+            {file.parts.length > 1 && (
+              <div className="space-y-2">
+                <ChapterMap segments={segments} color={color} onPick={onPickPart} />
+                <p className="flex justify-between gap-3 text-sm text-muted-foreground">
+                  <span className="min-w-0 truncate">
+                    <span className="font-bold text-foreground">{file.parts[currentIndex]?.title}</span> · {percentLabel(segments[currentIndex]?.read ?? 0)}
                   </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      )}
+                  <span className="shrink-0">{partPosition(file.parts, currentIndex, chapters)}</span>
+                </p>
+              </div>
+            )}
+            {file.parts.length > 1 ? (
+              <ol ref={listRef} className="max-h-64 divide-y divide-border overflow-y-auto rounded-2xl border-2 border-ink/60 md:max-h-none md:min-h-0 md:flex-1" aria-label={chapters ? 'Chapters' : 'Parts'}>
+                {file.parts.map((part, i) => {
+                  const pages = part.end - part.start + 1
+                  const read = readInPart(part, file.pagesRead)
+                  const done = read === pages
+                  const isCurrent = i === currentIndex
+                  return (
+                    <li key={i} data-current={isCurrent}>
+                      <button
+                        type="button"
+                        onClick={() => onPickPart(i)}
+                        aria-pressed={selected === i}
+                        className={cn('flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-secondary/40 focus-visible:bg-secondary/60', selected === i && 'bg-highlight-soft')}
+                      >
+                        <span className="w-7 shrink-0 text-sm font-bold text-muted-foreground tabular-nums">{i + 1}</span>
+                        <span className={cn('min-w-0 flex-1 truncate', isCurrent && 'font-bold')}>{part.title}</span>
+                        <span
+                          className={cn(
+                            'shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums',
+                            done ? 'bg-correct-soft text-correct' : isCurrent ? 'bg-highlight-soft text-[#8A5A00]' : 'bg-secondary text-muted-foreground',
+                          )}
+                        >
+                          {done ? 'Done' : isCurrent ? `At p. ${resume}` : read > 0 ? `${Math.floor((read / pages) * 100)}% read` : `${pages} ${pages === 1 ? 'page' : 'pages'}`}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            ) : (
+              // A long PDF in one part (no chapters found): nothing to list; the space goes to the facts below.
+              <div className="hidden md:block md:flex-1" />
+            )}
+          </>
+        )}
 
-      <button
-        type="button"
-        onClick={onEditChapters}
-        className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/40"
-      >
-        <Pencil className="size-3.5" aria-hidden />
-        {chapters ? 'Edit chapters' : 'Split into your own parts'}
-      </button>
+        <div className="contents lg:hidden">{footer}</div>
+      </div>
     </section>
   )
 }
@@ -554,20 +628,22 @@ function Reattach({ file, userId, onDone }: { file: StudyFile; userId: string; o
  * Bottom of the page, in thumb reach on an iPad: the gold button, straight to reading. No goal to set first
  * (a "When do you want to stop?" picker was dropped: an extra decision before reading); she stops when she wants.
  */
-function StartBar({ file, pickedPart, onStart }: { file: StudyFile; pickedPart: number | null; onStart: (page: number) => void }) {
+function StartBar({ file, pickedPart, pickedPage, onStart }: { file: StudyFile; pickedPart: number | null; pickedPage: number | null; onStart: (page: number) => void }) {
   const resume = resumePage(file.lastPage, file.pageCount)
   const currentIndex = partIndexOf(file.parts, resume)
   // A chapter picked before the list changed (edited, another file) may not exist anymore: back to where she is.
   const target = pickedPart !== null && pickedPart < file.parts.length ? pickedPart : currentIndex
   const part = file.parts[target]
   // In the part she is in: go back to her page. Another part: its first page.
-  const startPage = target === currentIndex ? resume : part.start
+  // A page tapped in a short PDF's pages wins (only one of the two is ever picked).
+  const page = pickedPage !== null && pickedPage <= file.pageCount ? pickedPage : null
+  const startPage = page ?? (target === currentIndex ? resume : part.start)
   const fresh = file.pagesRead.size === 0 && resume === 1
-  const label = fresh ? 'Start reading' : target === currentIndex ? `Continue at p. ${startPage}` : `Read from p. ${startPage}`
+  const label = startPage === resume ? (fresh ? 'Start reading' : `Continue at p. ${startPage}`) : `Read from p. ${startPage}`
   return (
     // Phone: sticks above the tab bar. Tablet and up: the last row of the one-screen page.
     <div className="z-[5] shrink-0 space-y-2 max-md:sticky max-md:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-md:-mx-1 max-md:rounded-3xl max-md:bg-background/95 max-md:px-1 max-md:pt-2 max-md:pb-1 max-md:backdrop-blur">
-      {target !== currentIndex && (
+      {page === null && target !== currentIndex && (
         <p className="truncate px-1 text-sm text-muted-foreground">
           {part.title} · {pageRangeLabel(part.start, part.end)}
         </p>
