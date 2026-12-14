@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Layers, Moon, MoveHorizontal, RectangleVertical, Scissors, Sun, ZoomIn } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Layers, Moon, MoveHorizontal, RectangleVertical, Sun, ZoomIn } from 'lucide-react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
@@ -691,14 +691,14 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
         {/* Phones: the map on its own line, the buttons under it (side by side they squeeze the map to nothing). */}
         <div className="flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-2.5">
           <div className="min-w-0 flex-1 max-sm:basis-full">
-            {/* The map is too thin to tap one chapter on a tablet: the whole bar opens the list of chapters. */}
+            {/* The map is too thin to tap one chapter on a tablet: the whole bar opens the list of chapters
+                (also with one part: the list is where a new chapter is started on this page). */}
             <button
               type="button"
               onClick={() => {
                 touch()
                 setPickerOpen(true)
               }}
-              disabled={file.parts.length < 2}
               aria-label={`Go to a ${chapters ? 'chapter' : 'part'}`}
               className="block w-full rounded-lg py-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-default"
             >
@@ -708,22 +708,10 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
                   {file.parts.length > 1 ? `${partPosition(file.parts, currentIndex, chapters)} · ` : ''}
                   {Math.floor(partShare * 100)}% read
                 </span>
-                {file.parts.length > 1 && <span className={cn('shrink-0 font-bold', dark ? 'text-white/80' : 'text-primary')}>{chapters ? 'Chapters' : 'Parts'} ›</span>}
+                <span className={cn('shrink-0 font-bold', dark ? 'text-white/80' : 'text-primary')}>{chapters ? 'Chapters' : 'Parts'} ›</span>
               </span>
             </button>
           </div>
-          {/* A labeled button (scissors alone wouldn't say what it does): a new part starts on this page. */}
-          <button
-            type="button"
-            onClick={() => {
-              touch()
-              setNewPart(true)
-            }}
-            className={cn('flex h-11 shrink-0 items-center gap-2 rounded-xl border-2 px-3.5 font-heading text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40', dark ? 'border-white/20' : 'border-ink bg-card')}
-          >
-            <Scissors className="size-4" aria-hidden />
-            New part
-          </button>
           {/* This PDF's cards, and a typed card for this page (the way on a scanned page). */}
           <button
             type="button"
@@ -742,17 +730,22 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
         </div>
       </footer>
 
-      <NewPartDialog file={file} page={page} open={newPart} onClose={() => setNewPart(false)} />
+      <NewPartDialog file={file} page={page} word={chapters ? 'chapter' : 'part'} open={newPart} onClose={() => setNewPart(false)} />
       <ChapterPicker
         open={pickerOpen}
         parts={file.parts}
         read={allRead}
         current={currentIndex}
         chapters={chapters}
+        page={page}
         onClose={() => setPickerOpen(false)}
         onGo={(p) => {
           setPickerOpen(false)
           go(p)
+        }}
+        onSplit={() => {
+          setPickerOpen(false)
+          setNewPart(true)
         }}
       />
       <CardsSheet

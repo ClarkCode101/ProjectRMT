@@ -13,15 +13,15 @@ import { subjectColor } from './subjectColor'
  * New part (reader): a part that starts on the page she is reading, with an optional name ("Coag factors").
  * If a part already starts on this page, it offers to rename that one instead. Saved to her account.
  */
-export function NewPartDialog({ file, page, open, onClose }: { file: StudyFile; page: number; open: boolean; onClose: () => void }) {
+export function NewPartDialog({ file, page, word = 'part', open, onClose }: { file: StudyFile; page: number; word?: 'chapter' | 'part'; open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} labelledBy="new-part-heading" variant="bottom" size="lg">
-      {open && <NewPartForm key={page} file={file} page={page} onClose={onClose} />}
+      {open && <NewPartForm key={page} file={file} page={page} word={word} onClose={onClose} />}
     </Dialog>
   )
 }
 
-function NewPartForm({ file, page, onClose }: { file: StudyFile; page: number; onClose: () => void }) {
+function NewPartForm({ file, page, word, onClose }: { file: StudyFile; page: number; word: 'chapter' | 'part'; onClose: () => void }) {
   const queryClient = useQueryClient()
   const index = partIndexOf(file.parts, page)
   const part = file.parts[index]
@@ -57,9 +57,9 @@ function NewPartForm({ file, page, onClose }: { file: StudyFile; page: number; o
     >
       <div>
         <h2 id="new-part-heading" className="text-2xl font-bold">
-          {startsHere ? `Rename the part on p. ${page}` : `New part from p. ${page}`}
+          {startsHere ? `Rename the ${word} on p. ${page}` : `New ${word} from p. ${page}`}
         </h2>
-        {startsHere && <p className="text-muted-foreground">A part already starts on this page. You can give it a new name.</p>}
+        {startsHere && <p className="text-muted-foreground">A {word} already starts on this page. You can give it a new name.</p>}
       </div>
 
       <div className="space-y-1.5">
@@ -105,7 +105,7 @@ function NewPartForm({ file, page, onClose }: { file: StudyFile; page: number; o
           Cancel
         </button>
         <button type="submit" disabled={saving || (startsHere && name.trim() === part.title)} className={cn(heroButtonClass, 'focus-visible:ring-ring/50')}>
-          {saving ? 'Saving…' : startsHere ? 'Save name' : 'Start a new part'}
+          {saving ? 'Saving…' : startsHere ? 'Save name' : `Start a new ${word}`}
         </button>
       </div>
     </form>

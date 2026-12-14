@@ -454,7 +454,7 @@ mtle-reviewer/
 | `/mock` | Full Board: six papers one at a time → each paper's results (score, readings, trend) + review → the board's result. `/mock?book=ID`: a timed mock on one of her books |
 | `/flashcards` | Due cards (FSRS); a "My cards from the Study Room" row when she has some |
 | `/study` | Study Room: her PDFs (rail on the left), the open one with its chapter map and chapters, Continue (§17) |
-| `/study/read/:fileId` | The reader (`?page=N`): focus mode, pages, Make a card, New part; the session report at the end (§17) |
+| `/study/read/:fileId` | The reader (`?page=N`): focus mode, pages, Make a card, a new chapter from Go to a chapter; the session report when a chapter was finished (§17) |
 | `/study/cards` | Review the cards made from her PDFs (`?file=ID` for one PDF), same screen as Flashcards (§17) |
 | `/games` | Games: pick Board Review or Last Card from a row of cards you can swipe (§16) |
 | `/board` | Board Review: snakes and ladders, answer right to move (§14) |
@@ -774,7 +774,8 @@ Members read **their own PDFs** (reviewers, book chapters, notes) inside the app
 - Focus mode, one page at a time, the next page loaded ahead. **Whole page / Page width** (landscape defaults to the whole page; her choice is remembered). Swipe (fingers only: a mouse or trackpad drag selects text), tap the edges, the chevrons, or the arrow keys. Dark page for night reading.
 - A page counts as **read after 5 seconds on screen**. Time counts only while the page is on screen; after **5 minutes with no page turn** the timer stops and asks "Still reading?". Progress is saved every 30 seconds, when she leaves the app, and at the end (waits on the device when offline).
 - Top: where she is and **"N pages left in this chapter"**: the chapter is the finish line, nothing to set. A chapter read to its last page shows **"Done. Finish now, or keep going."** once.
-- Bottom: the chapter map (tap it: **Go to a chapter**, a list, since the map is too thin to tap one chapter), **New part**, **Cards**.
+- Bottom: the chapter map (tap it: **Go to a chapter**, a list, since the map is too thin to tap one chapter), **Cards**.
+- **New part moved into Go to a chapter (2026-12-14):** under the list, "Start a new chapter on this page · p. N" (or "Rename the chapter that starts on this page"), opening the same New part sheet, worded chapter/part like the PDF. It was a bar button with scissors: unclear name ("new" what?) and rarely used, mostly for scanned PDFs cut every 10 pages. The map opens the list even with one part, since that's where the first split is made.
 - **Finish** (or X) → **session report** (`SessionReport.tsx`, the dark results panel): pages read, minutes, % of the PDF (up from), chapters finished, the map with this sitting's pages in gold, **Next: the rest of the chapter** (or the next unfinished one after it), Keep reading / Back to Study Room. Under 30 seconds with nothing read: no report.
 - "N classmates studying now" on the Study Room (presence, `lib/presence.ts`).
 - **One way out, and the report only when earned (changed 2026-12-14):** the top bar's separate Finish button is gone (X and Finish both meant "I'm done", so users stopped to pick). X (or Finish on the "Done" card / the "Still reading?" sheet) saves everything; the **session report shows only when this sitting finished a chapter or part**. Otherwise straight back to the Study Room with a small note at the top that goes away after 4 s: **"Saved · 1 page · 2 min"** (`SavedNote.tsx`, router state, top so it never covers Continue). A report after every short sitting got in the way of leaving and cheapened "Session complete".

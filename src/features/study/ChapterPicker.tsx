@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Scissors, X } from 'lucide-react'
 import { Dialog } from '@/components/Dialog'
 import { pageRangeLabel, readInPart, type Part } from '@/lib/studyRoom/progress'
 import { cn } from '@/lib/utils'
@@ -6,6 +6,9 @@ import { cn } from '@/lib/utils'
 /**
  * Go to a chapter (reader): the chapters as a list to tap, instead of the thin segments of the map, which are
  * too small to hit on a tablet. The one she's in is marked; each shows how much is read.
+ * Under the list: start a new chapter on the page she's reading (or rename the one that starts there). It lives here,
+ * not on the reader's bar: it's rarely needed (mostly scanned PDFs cut every 10 pages), and a bar button for it
+ * pulled attention from reading.
  */
 export function ChapterPicker({
   open,
@@ -13,8 +16,10 @@ export function ChapterPicker({
   read,
   current,
   chapters,
+  page,
   onClose,
   onGo,
+  onSplit,
 }: {
   open: boolean
   parts: readonly Part[]
@@ -22,9 +27,15 @@ export function ChapterPicker({
   current: number
   /** true = chapters, false = page ranges ("parts") */
   chapters: boolean
+  /** the page she's reading */
+  page: number
   onClose: () => void
   onGo: (page: number) => void
+  /** opens New part (NewPartDialog) for `page` */
+  onSplit: () => void
 }) {
+  const word = chapters ? 'chapter' : 'part'
+  const startsHere = parts.some((p) => p.start === page)
   return (
     <Dialog open={open} onClose={onClose} labelledBy="chapter-picker-heading" variant="center" size="lg">
       <div className="space-y-4">
@@ -71,6 +82,15 @@ export function ChapterPicker({
             )
           })}
         </ol>
+        <button
+          type="button"
+          onClick={onSplit}
+          className="flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-ink/50 px-3.5 py-3 text-left font-heading font-bold outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/40"
+        >
+          <Scissors className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">{startsHere ? `Rename the ${word} that starts on this page` : `Start a new ${word} on this page`}</span>
+          <span className="shrink-0 text-sm font-semibold text-muted-foreground tabular-nums">p. {page}</span>
+        </button>
       </div>
     </Dialog>
   )
