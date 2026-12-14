@@ -30,6 +30,7 @@ import { ChapterMap } from './ChapterMap'
 import { subjectColor } from './subjectColor'
 import { Cover } from './Cover'
 import { EditChaptersDialog } from './EditChaptersDialog'
+import { SavedNote } from './SavedNote'
 import { CardsSheet } from './CardsSheet'
 import { editDraft } from './cardDraft'
 import { MakeCardDialog, type CardDraft } from './MakeCardDialog'
@@ -118,6 +119,7 @@ export default function StudyRoomPage() {
     // Tablet and computer: one screen tall, no page scroll (like Practice and Mock exam); only the chapter list
     // scrolls, inside its card, and Continue stays at the bottom. Phone: the page scrolls and Continue sticks.
     <div className="mx-auto flex max-w-5xl flex-col gap-3 max-md:pb-28 md:h-[calc(100dvh-2.5rem)] md:min-h-128">
+      <SavedNote />
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Study Room</h1>

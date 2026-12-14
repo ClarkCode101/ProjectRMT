@@ -25,6 +25,7 @@ import { selectFirstLine, wholeSentences } from './sentenceSelection'
 import { NewPartDialog } from './NewPartDialog'
 import { subjectColor } from './subjectColor'
 import { SessionReport, type SessionSummary } from './SessionReport'
+import type { ReadingSaved } from './SavedNote'
 
 const DARK_KEY = 'projectrmt:study-dark'
 const FIT_KEY = 'projectrmt:study-fit'
@@ -220,8 +221,13 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
   }, [save])
 
   const finishing = useRef(false)
+  /**
+   * Leaving the reader (X, or Finish on the "chapter done" card or the "Still reading?" sheet). Everything is saved.
+   * The report only shows when this sitting finished a chapter or part; otherwise straight back to the Study Room,
+   * with a small "Saved" note there (a report after every peek got in the way of leaving).
+   */
   async function finish() {
-    if (finishing.current) return // X and Finish tapped together: one sitting, saved once
+    if (finishing.current) return // tapped twice: one sitting, saved once
     finishing.current = true
     await save()
     // The shelf (and "Keep reading") must see what was just read.
@@ -243,6 +249,13 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
       lastPage: at,
       pagesRead: fresh.length,
     }).then(() => queryClient.invalidateQueries({ queryKey: readingDaysOptions.queryKey }))
+    const all = new Set([...readBefore, ...pages])
+    const finishedPart = file.parts.some((p) => readInPart(p, all) === p.end - p.start + 1 && readInPart(p, readBefore) < p.end - p.start + 1)
+    if (!finishedPart) {
+      const saved: ReadingSaved = { pages: pages.size, seconds: Math.round(ms / 1000) }
+      navigate('/study', { state: { readingSaved: saved } })
+      return
+    }
     setSummary({ pages: new Set(pages), newPages: new Set(fresh), seconds: Math.round(ms / 1000), firstPage: startPage, lastPage: at })
   }
 
@@ -501,7 +514,8 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
 
   return (
     <div className={cn('fixed inset-0 z-20 flex flex-col', dark ? 'bg-[#11181C] text-white' : 'bg-[#ECF1F4]')}>
-      {/* Top bar: leave, where she is (and the pages left in this chapter), dark mode, Finish */}
+      {/* Top bar: leave (the only way out: X and a separate Finish both meant "I'm done"), where she is
+          (and the pages left in this chapter), zoom, fit, dark mode */}
       <header className={cn('flex shrink-0 items-center gap-3 border-b px-3 pt-[env(safe-area-inset-top)] sm:px-5', dark ? 'border-white/10 bg-[#182227]' : 'border-border bg-card')}>
         <div className="flex h-16 w-full items-center gap-3">
           <ExitButton onClick={() => void finish()} tone={dark ? 'dark' : 'light'} compact />
@@ -547,13 +561,6 @@ function Reader({ file, pdf, startPage, onKeepReading }: { file: StudyFile; pdf:
             className={cn('flex size-11 items-center justify-center rounded-xl border-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/40', dark ? 'border-white/20' : 'border-ink bg-card')}
           >
             {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
-          </button>
-          <button
-            type="button"
-            onClick={() => void finish()}
-            className={cn('h-11 rounded-xl px-4 font-heading font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/40', finishedNow.length > 0 ? 'bg-highlight text-foreground' : dark ? 'border-2 border-white/20' : 'border-2 border-ink bg-card')}
-          >
-            Finish
           </button>
         </div>
       </header>

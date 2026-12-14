@@ -452,6 +452,22 @@
 
 /* Games page: the chosen game "comes alive" like a game's select screen. It pops when it's picked, then floats
    up and down with a gentle sway, while its shadow on the floor shrinks as it rises. */
+/* Study Room: "Saved · 1 page · 2 min" after leaving the reader (SavedNote.tsx): drops in, then fades out at 4 s. */
+@keyframes saved-note {
+  0%   { opacity: 0; transform: translateY(-12px); }
+  8%   { opacity: 1; transform: translateY(0); }
+  88%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+.saved-note {
+  animation: saved-note 4s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .saved-note {
+    animation: none;
+  }
+}
+
 @keyframes game-pick {
   0%   { transform: scale(0.82); }
   55%  { transform: scale(1.06); }

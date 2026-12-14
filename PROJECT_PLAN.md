@@ -777,6 +777,7 @@ Members read **their own PDFs** (reviewers, book chapters, notes) inside the app
 - Bottom: the chapter map (tap it: **Go to a chapter**, a list, since the map is too thin to tap one chapter), **New part**, **Cards**.
 - **Finish** (or X) → **session report** (`SessionReport.tsx`, the dark results panel): pages read, minutes, % of the PDF (up from), chapters finished, the map with this sitting's pages in gold, **Next: the rest of the chapter** (or the next unfinished one after it), Keep reading / Back to Study Room. Under 30 seconds with nothing read: no report.
 - "N classmates studying now" on the Study Room (presence, `lib/presence.ts`).
+- **One way out, and the report only when earned (changed 2026-12-14):** the top bar's separate Finish button is gone (X and Finish both meant "I'm done", so users stopped to pick). X (or Finish on the "Done" card / the "Still reading?" sheet) saves everything; the **session report shows only when this sitting finished a chapter or part**. Otherwise straight back to the Study Room with a small note at the top that goes away after 4 s: **"Saved · 1 page · 2 min"** (`SavedNote.tsx`, router state, top so it never covers Continue). A report after every short sitting got in the way of leaving and cheapened "Session complete".
 - Reading days of 5 minutes or more count toward the **streak**, This week and the weekly recap (STUDY_PLAN.md §7, §10).
 
 ### Cards from what she reads (migration 0049)
