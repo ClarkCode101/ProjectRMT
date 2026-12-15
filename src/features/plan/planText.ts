@@ -4,7 +4,6 @@ import type { PlanProgress } from '@/lib/planProgress'
 import { FLOOR_LABEL, MIN_ANSWERED, PASSING_LABEL, PASSING_RATE } from '@/lib/quiz'
 import {
   COMEBACK_FLASHCARD_CAP,
-  LEARN_BELOW,
   MOCK_EVERY_DAYS,
   type FocusReason,
   type FocusTask,
@@ -116,61 +115,62 @@ function focusNote(task: FocusTask): Note {
   return { ...note, text: `${subject} ${note.text}` }
 }
 
-/** One line on WHY a task is in the plan (the Plan page shows it, so she learns how the plan thinks). */
-export function taskWhy(task: PlanTask): string {
-  switch (task.kind) {
-    case 'flashcards':
-      return task.later > 0
-        ? `Only ${task.count} today after your days away. The other ${task.later} come over the next few days.`
-        : 'Each card comes back right before you’d forget it.'
-    case 'subject':
-      return `${subjectWhy(task.reason)}${topicLine(task)}`
-    case 'learn':
-      return `${learnWhy(task)}${topicLine(task)}`
-    case 'mistakes':
-      return 'Questions you missed, back at the right time. Right again, and it waits longer next time.'
-    case 'mixed':
-      return 'Questions from every subject, so the strong ones don’t fade.'
-    case 'mock':
-      return `In the last weeks, a full Mock exam every ${MOCK_EVERY_DAYS} days gets you used to the real thing.`
-  }
-}
-
-function subjectWhy(reason: FocusReason): string {
+/** Where her focus subject stands, in plain words: "Hematology is at 14%. It needs at least 50%." */
+function focusShort(task: FocusTask): string {
+  const subject = shortName(task.code, task.name)
+  const { reason } = task
   switch (reason.kind) {
     case 'below-floor':
-      return `One subject below ${FLOOR_LABEL} fails the whole exam, so it comes first.`
+      return `${subject} is at ${percent(reason.accuracy)}%. It needs at least ${FLOOR_LABEL}.`
     case 'below-passing':
-      return `Each subject needs ${PASSING_LABEL} to pass. This is the one that needs it most.`
+      return `${subject} is at ${percent(reason.accuracy)}%, ${reason.accuracy >= PASSING_RATE - 0.05 ? 'close to' : 'below'} ${PASSING_LABEL}.`
     case 'not-tried':
-      return 'You haven’t tried this one yet. Seeing every subject early shows where you stand.'
+      return `${subject} is new to you.`
     case 'getting-started':
-      return `Only a few answers here so far. ${MIN_ANSWERED} give it a real score, so you see where you stand.`
+      return `${subject} has ${reason.attempts} of ${MIN_ANSWERED} answers for a real score.`
     case 'keep-sharp':
-      return 'Everything is passing. This keeps your lowest one sharp.'
+      return `${subject} is at ${percent(reason.accuracy)}%. Keep it sharp.`
   }
 }
 
-/** Why "study, then test" instead of questions. */
-function learnWhy(task: FocusTask): string {
-  const how = `so you see the answers with the why first, then try the same ${task.count}.`
-  if (task.reason.kind === 'not-tried') return `New to you, ${how}`
-  if (task.reason.kind === 'getting-started') return `Only a few answers here so far, ${how}`
-  if (task.reason.accuracy < LEARN_BELOW) return `Below ${Math.round(LEARN_BELOW * 100)}% is close to guessing, ${how}`
-  return `Only a few answers here so far, ${how}`
+/** One short line on why a task is in the plan (under its name on the Plan page). */
+export function taskShort(task: PlanTask, plan: StudyPlan): string {
+  switch (task.kind) {
+    case 'flashcards':
+      return task.later > 0 ? `The other ${task.later} come over the next few days.` : 'Each card comes back right before you’d forget it.'
+    case 'subject':
+    case 'learn':
+      return focusShort(task)
+    case 'mistakes':
+      return plan.comeback ? 'Only the oldest ones today.' : 'Questions you missed, due again today.'
+    case 'mixed':
+      return 'A few from every subject, so none of them fade.'
+    case 'mock':
+      return `Every ${MOCK_EVERY_DAYS} days from now on, to get used to the real thing.`
+  }
 }
 
-/** " Today's topic: Coagulation (10%)." — empty without a topic. */
-function topicLine(task: FocusTask): string {
-  if (task.topicName === null) return ''
-  return ` Today’s topic: ${task.topicName}${task.startAccuracy === null ? ', new to you' : ` (${percent(task.startAccuracy)}%)`}.`
+/**
+ * The text on the big "Do this now" card: the short line, plus how "Learn" works (until she has studied: `row.done`).
+ * On a light or comeback day it starts with why the plan is small, until she has started the plan (`started`).
+ */
+export function taskNow({ task, done }: Pick<PlanRow, 'task' | 'done'>, plan: StudyPlan, started: boolean): string {
+  const lead = started
+    ? ''
+    : plan.mode === 'light'
+      ? 'One small task today, then you’re done.'
+      : plan.comeback
+        ? 'A smaller plan after your days away. Nothing piles up.'
+        : ''
+  const how = task.kind === 'learn' && done === 0 ? `You see the answers first, then try the same ${task.count}.` : ''
+  return [lead, taskShort(task, plan), how].filter(Boolean).join(' ')
 }
 
-/** What each phase is for, under its name on the road to the exam. */
+/** What each phase is for (the Road to the exam sheet). */
 export const PHASE_ABOUT: Record<Phase, string> = {
-  build: 'see every subject',
-  strengthen: 'weak ones first',
-  simulate: `Mock every ${MOCK_EVERY_DAYS} days`,
+  build: 'See every subject',
+  strengthen: 'Weak ones first',
+  simulate: `A Mock exam every ${MOCK_EVERY_DAYS} days`,
 }
 
 export type PlanRow = {
@@ -225,6 +225,7 @@ export function minutesFor(task: PlanTask, count = itemsOf(task)): number | null
 
 /** "Tomorrow" once today's plan is done: the focus task, past mistakes in the plan, and a Mock exam day. */
 export function tomorrowLine(preview: TomorrowPreview): string {
+  if (preview.exam) return 'Exam day. Rest well tonight.'
   if (preview.mode === 'rest') return 'Rest day. Your streak stays safe.'
   const parts: string[] = preview.mode === 'light' ? ['Light day'] : []
   const task = preview.task
@@ -236,6 +237,21 @@ export function tomorrowLine(preview: TomorrowPreview): string {
   if (preview.mistakes > 0) parts.push(plural(preview.mistakes, 'past mistake'))
   if (preview.mock) parts.push('Mock exam day')
   return parts.length > 0 ? parts.join(' · ') : 'A fresh plan, picked from your scores'
+}
+
+/**
+ * Tomorrow as rows (on a light or rest day, under today's card): what it will likely be. No counts or minutes for
+ * the questions: how many flashcards will be due isn't known yet, and that changes the split.
+ */
+export function tomorrowRows(preview: TomorrowPreview): { title: string; detail: string }[] {
+  if (preview.exam) return [{ title: 'Exam day', detail: 'No tasks. Rest well tonight.' }]
+  if (preview.mode === 'rest') return [{ title: 'Rest day', detail: 'No tasks. Your streak stays safe.' }]
+  const rows: { title: string; detail: string }[] = []
+  const { task } = preview
+  if (task) rows.push({ title: task.kind === 'learn' ? `Learn ${focusLabel(task)}` : `${focusLabel(task)} questions`, detail: focusShort(task) })
+  if (preview.mistakes > 0) rows.push({ title: `Fix ${plural(preview.mistakes, 'past mistake')}`, detail: 'The next ones that come due.' })
+  if (preview.mock) rows.push({ title: 'Mock exam', detail: 'A full one, to get used to the real thing.' })
+  return rows.length > 0 ? rows : [{ title: 'A fresh plan', detail: 'Picked from your scores.' }]
 }
 
 /** A task in a few words, for a day's tile in "This week": "Learn MICRO", "CC questions", "Past mistakes". */
@@ -258,6 +274,7 @@ export function taskTileLabel(task: PlanTask): string {
 
 /** Tomorrow's tile in "This week": "Learn MICRO", "Mock exam", "Rest". */
 export function dayTileLabel(preview: TomorrowPreview): string {
+  if (preview.exam) return 'Exam day'
   if (preview.mode === 'rest') return 'Rest'
   if (preview.mock) return 'Mock exam'
   if (preview.task) return taskTileLabel(preview.task)

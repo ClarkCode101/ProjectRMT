@@ -11,9 +11,24 @@ She never has to plan a calendar by hand. A missed day never piles up: after day
 
 | Screen | What it shows |
 |---|---|
-| **Home** (bottom bar, in thumb reach on an iPad) | The next task + **Start**, dots for the tasks, **See plan**. All done: "See what you learned". Rest day: "Rest day. Your streak stays safe." |
-| **Plan page** `/plan` (sidebar, and More on phones) | **This week**, today's tasks with *why* each is there, **Swap**, Road to the exam, Past mistakes. All done: **What you learned today** + Tomorrow. |
+| **Home** (bottom bar, in thumb reach on an iPad) | The next task + **Start**, dots for the tasks, **See plan**. All done: "See what you learned". Rest day: "Rest day. Your streak stays safe." Exam day: "Good luck today!" |
+| **Plan page** `/plan` (sidebar, and More on phones) | **One big card** for right now, then rows for what comes next, This week, Road to the exam, Past mistakes, and **one button** at the bottom. See "The Plan page" below. |
 | **Results** after a plan task | Where she is in the plan ("2 of 3 done"), the topic's score this morning → now, and **Next: …** straight to the next task. |
+
+**The Plan page** (redesigned 2026-12-15: the old page showed everything at once, so it wasn't clear what to do). Every situation has the same shape:
+
+| Situation | Big card | Under it | Bottom button |
+|---|---|---|---|
+| Full day | "Do this now": the next task, with a short why | The other tasks | **Start: ...** (or **Continue: ...**) |
+| Light day | Its one task | Tomorrow | **Start: ...** |
+| Rest day | "Rest today" | Tomorrow | **Study today anyway** |
+| Exam day | "Good luck today!" | Three tips for the morning | None |
+| All done | "Done for today": what moved | Tomorrow | None |
+| New week | Last week's recap (§10) | | **Start this week** + **See today's tasks** |
+
+- **Phone:** one column that scrolls; the button stays above the menu. **iPad upright:** one column that fills the screen. **iPad sideways and computers:** two columns (Tailwind variant `wide` in `index.css`).
+- The cards share the leftover height, so there is no empty gap under them.
+- Tapping anywhere on a task card starts that task. Road to the exam and Past mistakes open their details in a sheet.
 
 Code: `src/lib/studyPlan.ts` (the rules), `src/lib/studyDays.ts`, `src/lib/planProgress.ts`, `src/lib/planLinks.ts`,
 `src/lib/retryQueue.ts`, and `src/features/plan/` (screens and their words). Logic is pure and unit-tested.
@@ -31,8 +46,9 @@ Code: `src/lib/studyPlan.ts` (the rules), `src/lib/studyDays.ts`, `src/lib/planP
 - **Phases** (from her exam date): **Build** more than 60 days out, **Strengthen** 60 to 22 days, **Simulate** the last 21 days. No exam date: no phase.
 - **Comeback day** (3 or more days since she last studied): flashcards capped at 10 (the rest spread over the next days), the subject task about 1/3 of the goal, 5 past mistakes. No Mock exam that day.
 - **Mock exam day**: the subject task is about 1/3 of the goal. Never on exam day itself.
+- **Exam day** (0 days left): **no tasks**, even if that day was set to full, light or rest. It doesn't break the streak. Only one exam date is saved, so on a two-day board the second day shows a normal plan.
 - The plan is **made once a day** and kept on the device, so it doesn't change while she works through it.
-- **Swap** changes the next focus task to another subject (today only; tomorrow starts from her weakest again).
+- **Change subject** (on a focus task she hasn't started) picks another subject, today only; tomorrow starts from her weakest again.
 
 ## 3. Picking the focus subject and topic
 
@@ -65,11 +81,11 @@ In plan quizzes, a missed question comes back **2 questions later**, up to **3 t
 A missed question comes back after **1 day**. Each right answer moves it up: **3, then 7, then 14 days**. Right at the 14-day step means it is **fixed**. Wrong at any step sends it back to 1 day.
 - A right answer only counts **on or after its due day** (answering again early doesn't skip the wait).
 - Game answers (Board Review, Last Card) don't move a mistake.
-- The Plan page shows one box per step (1, 3, 7, 14 days) plus fixed. The boxes add up to the "waiting" number.
+- The Past mistakes tile shows how many are waiting. Tap it for one box per step (1, 3, 7, 14 days) plus fixed. The boxes add up to the "waiting" number.
 
 ## 7. This week: full, light or rest days
 
-Seven tiles, Monday to Sunday, on top of the Plan page:
+Seven day circles, Monday to Sunday, on the Plan page (tap one for its details):
 - **Days that passed:** from her answers. Green check = reached the goal; outline check = some; dashed = no study; moon = a rest day she kept. A day she only read in the Study Room (5 minutes or more, no answers) shows as "some" with a **book** and "Read 32 min" (2026-12-01).
 - **Today:** the next task.
 - **Days ahead:** her choice, and for tomorrow what the plan will likely pick ("Learn MICRO"). Days ahead follow her scores, so they may change.
@@ -104,12 +120,12 @@ Tap today or a day ahead, then pick:
 - **The plan moved off Home** to its own page. The tall card covered the body; Home keeps a slim bar.
 - **No "Extra practice" button** once the day is done (or on a rest day). The day has a clear finish line, which brings her back tomorrow. Practice is still in the menu.
 - **Plan results lead to the next task**, not out of the plan. No verse, no "Practice again".
-- **Recap over checkmarks:** when all is done, "What you learned today" shows what moved (a topic's score "new → 40%", mistakes fixed).
+- **Recap over checkmarks:** when all is done, "Done for today" shows what moved (a topic's score "new → 40%", mistakes fixed).
 - **Rest is purple** (calm, not a warning). Red stays for "needs work", gold for "next", green for "done".
 
 ## 10. Weekly recap ("Your week")
 
-The first time she opens the Plan page in a new week, last week's recap sits on top. It uses the same dark panel as the results screens. Built 2026-11-19 (`src/lib/weeklyRecap.ts`, `src/features/plan/WeeklyRecap.tsx`).
+The first time she opens the Plan page in a new week, last week's recap takes the big card's place. Built 2026-11-19, light card since 2026-12-15 (`src/lib/weeklyRecap.ts`, `src/features/plan/WeeklyRecap.tsx`).
 - **Headline:** the best true thing, in this order:
   1. "Your best week so far!" (more answers than any earlier week)
   2. "Every one of them!" (studied every day that wasn't a rest day)
@@ -126,7 +142,7 @@ The first time she opens the Plan page in a new week, last week's recap sits on 
 - **One tip** from the week, e.g. "Wednesday was empty. If it's a busy day, make it a light day this week."
 - **Buttons:**
   - **Start this week** closes the recap and starts today's first task. It reads **Got it** on a rest day or once the day is done.
-  - **Plan my week** closes it and goes to This week.
+  - **See today's tasks** closes it and shows the tasks.
 - After she closes it, **Last week's recap** on This week opens it again as a sheet, until the next week's recap replaces it.
 - Everything comes from her saved answers and study days. Nothing new is stored on her account. "Closed" is remembered on the device (`projectrmt:recap-seen`).
 - No recap for a new member (no answers before this week).
@@ -137,8 +153,8 @@ The first time she opens the Plan page in a new week, last week's recap sits on 
 With `npm run dev` only, the Plan page has a red **DEV** button (`src/features/plan/PlanDevPanel.tsx`, `planDev.ts`). It is not in `npm run build`, so members never see it.
 - **Date:** +1 day, −1 day, next Monday (shows the weekly recap), this Sunday, back to the real date. The pretend date is used by the Plan page and the Home plan bar.
 - **Today =** Full / Light / Rest, or "my saved choice". This is not saved to the account.
-- **Situations:** Comeback (no answers in the last 3 days), Simulate (exam in 15 days), New member (no answers).
-- **Progress:** mark the next task done, mark all done (with a made-up 70% result, so "What you learned today" shows), make today's plan again, show the weekly recap again.
+- **Situations:** Comeback (no answers in the last 3 days), Simulate (exam in 15 days), Exam day (the exam is today), New member (no answers).
+- **Progress:** mark the next task done, mark all done (with a made-up 70% result, so "Done for today" shows), make today's plan again, show the weekly recap again.
 - **Clear all DEV** goes back to the real date and data.
 
 Pretend dates and situations are kept on the device (`projectrmt:plan-dev`). They only change what the plan is made **from**.

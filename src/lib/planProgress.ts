@@ -26,8 +26,8 @@ export function parseSavedPlan(stored: unknown, userId: string, today: Date): St
   // Plans saved before study days had no mode: they were full days.
   const mode = plan.mode ?? 'full'
   if (mode !== 'full' && mode !== 'light' && mode !== 'rest') return null
-  // A rest day has no tasks; any other day needs some.
-  const ok = mode === 'rest' ? plan.tasks.length === 0 : plan.tasks.length > 0 && plan.tasks.every(isTask)
+  // A rest day and exam day have no tasks; any other day needs some.
+  const ok = mode === 'rest' || plan.daysLeft === 0 ? plan.tasks.length === 0 : plan.tasks.length > 0 && plan.tasks.every(isTask)
   return ok ? ({ ...plan, mode } as StudyPlan) : null
 }
 

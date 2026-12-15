@@ -5,6 +5,9 @@ import type { Tone } from './planText'
 export const quietButtonClass =
   'flex h-11 items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-card px-4 font-heading text-base font-semibold whitespace-nowrap shadow-toon-sm outline-none transition-[transform,box-shadow] duration-75 hover:bg-secondary/60 focus-visible:ring-3 focus-visible:ring-ring/40 active:translate-y-[3px] active:shadow-none'
 
+/** Every card on the Plan page: the same outline, corners and shadow. */
+export const planCardClass = 'rounded-3xl border-[2.5px] border-ink bg-card shadow-toon'
+
 /** The small tag under a task: red = needs work, gold = past mistakes, blue = everything else. */
 export const TONE_CLASS: Record<Tone, string> = {
   red: 'border-wrong bg-wrong-soft text-wrong',

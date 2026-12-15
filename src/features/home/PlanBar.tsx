@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
  * so the body and its cards keep their room. Only the NEXT task and its Start button; the rest is on the Plan page.
  */
 export function PlanBar({ today }: { today: TodaysPlan & { plan: NonNullable<TodaysPlan['plan']> } }) {
-  const { plan, rows, current, allDone, rest, preview } = today
+  const { plan, rows, current, allDone, rest, exam, preview } = today
   const doneCount = rows.filter((r) => r.complete).length
   const left = current ? current.items - current.done : 0
   const minutes = current ? minutesFor(current.task, left) : null
@@ -43,6 +43,8 @@ export function PlanBar({ today }: { today: TodaysPlan & { plan: NonNullable<Tod
           <p className={cn('text-sm @3xl:mt-1 @3xl:text-xs', allDone ? 'font-semibold text-correct' : 'text-muted-foreground')}>
             {rest ? (
               <span className="rounded-full border-2 border-rest bg-rest-soft px-2 py-0.5 text-xs font-bold text-rest">Rest day</span>
+            ) : exam ? (
+              <span className="rounded-full border-2 border-ink bg-highlight px-2 py-0.5 text-xs font-bold text-foreground">Exam day</span>
             ) : plan.comeback && !allDone ? (
               <span className="rounded-full border-2 border-ink bg-highlight px-2 py-0.5 text-xs font-bold text-foreground">Welcome back!</span>
             ) : (
@@ -65,6 +67,11 @@ export function PlanBar({ today }: { today: TodaysPlan & { plan: NonNullable<Tod
               </p>
               <p className="truncate font-heading text-lg leading-tight font-bold">{taskTitle(current.task)}</p>
               <span className={cn(tagClass, 'mt-0.5', TONE_CLASS[note.tone])}>{note.text}</span>
+            </>
+          ) : exam ? (
+            <>
+              <p className="font-heading text-lg leading-tight font-bold">Good luck today!</p>
+              <p className="text-sm text-muted-foreground">No tasks. You did the work, now trust it.</p>
             </>
           ) : rest ? (
             <>

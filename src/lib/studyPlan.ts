@@ -366,7 +366,7 @@ function mockDue(phase: Phase | null, daysLeft: number | null, comeback: boolean
 }
 
 /**
- * Today's plan: three tasks on a full day, one small one on a light day, none on a rest day.
+ * Today's plan: three tasks on a full day, one small one on a light day, none on a rest day or on exam day.
  * Empty when there are no subjects at all.
  */
 export function buildPlan(input: PlanInput): StudyPlan {
@@ -378,7 +378,8 @@ export function buildPlan(input: PlanInput): StudyPlan {
   const away = daysAway(attempts, today)
   const comeback = mode === 'full' && away !== null && away >= COMEBACK_AFTER_DAYS
   const plan = { date, mode, phase, daysLeft, comeback }
-  if (mode === 'rest') return { ...plan, tasks: [] }
+  // Exam day: no tasks either, whatever the day was set to. Nothing new to learn that morning.
+  if (mode === 'rest' || daysLeft === 0) return { ...plan, tasks: [] }
 
   const focus = pickFocus(summary, phase)
   if (!focus) return { ...plan, tasks: [] }
@@ -441,6 +442,8 @@ export type TomorrowPreview = {
   mistakes: number
   /** a Mock exam is in tomorrow's plan */
   mock: boolean
+  /** tomorrow is exam day (no tasks) */
+  exam: boolean
 }
 
 /**
@@ -457,5 +460,6 @@ export function previewTomorrow(input: PlanInput): TomorrowPreview {
     task: plan.tasks.find(isFocusTask) ?? null,
     mistakes: mistakes?.kind === 'mistakes' ? mistakes.count : 0,
     mock: plan.tasks.some((t) => t.kind === 'mock'),
+    exam: plan.daysLeft === 0,
   }
 }

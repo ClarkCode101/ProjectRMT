@@ -46,6 +46,8 @@ export function weekRecap(
   studyDays: StudyDays,
   /** reading days in the Study Room: "YYYY-MM-DD" → seconds (lib/studyRoom/readingDays.ts) */
   reading: ReadonlyMap<string, number> = new Map(),
+  /** exam day has no tasks, so it doesn't break the streak */
+  examDate: string | null = null,
 ): WeekRecap | null {
   const thisMonday = weekOf(today)[0]
   const lastWeek = weekOf(new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - 7, 12))
@@ -105,7 +107,7 @@ export function weekRecap(
     accuracy: last.accuracy,
     prevAccuracy: prev.accuracy,
     fixed: [...fixedNow].filter((id) => !fixedThen.has(id)).length,
-    streak: currentStreak(before, lastSunday, (key) => modeFor(studyDays, key) === 'rest', [...reading.keys()].filter((key) => key < thisMondayKey)),
+    streak: currentStreak(before, lastSunday, (key) => key === examDate || modeFor(studyDays, key) === 'rest', [...reading.keys()].filter((key) => key < thisMondayKey)),
     best: earlierWeeks.length > 0 && last.answered > Math.max(...earlierWeeks),
     rested: days.some((d) => d.mode === 'rest' && d.answered === 0 && d.read === 0),
     readSeconds: days.reduce((sum, d) => sum + d.read, 0),

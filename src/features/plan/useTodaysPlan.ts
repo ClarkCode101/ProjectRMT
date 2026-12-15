@@ -6,6 +6,7 @@ import { reviewStatesOptions } from '@/features/flashcards/api'
 import { useAttemptHistory, useLastMockDay } from '@/features/home/api'
 import { useStudySettings } from '@/features/settings/api'
 import { readPlanProgress, readSavedPlan, saveTodaysPlan, type PlanProgress } from '@/lib/planProgress'
+import { daysUntil } from '@/lib/planner'
 import { summarizePerformance, type SubjectSummary } from '@/lib/quiz'
 import { useSubjects, useTopics } from '@/lib/referenceData'
 import { modeFor } from '@/lib/studyDays'
@@ -23,10 +24,12 @@ export type TodaysPlan = {
   progress: PlanProgress
   /** the first task not done yet; undefined once all are done */
   current: PlanRow | undefined
-  /** every task done (never on a rest day, which has none) */
+  /** every task done (never on a rest day or exam day, which have none) */
   allDone: boolean
   /** today is a rest day (her choice): no tasks */
   rest: boolean
+  /** today is exam day: no tasks (this wins over full, light or rest) */
+  exam: boolean
   /** she has done something from today's plan (then today can't be changed to another mode) */
   started: boolean
   /** tomorrow in short */
@@ -89,11 +92,15 @@ export function useTodaysPlan(): TodaysPlan {
   const wantedMode = input ? modeFor(input.studyDays, now) : null
   const modeChanged = savedPlan !== null && wantedMode !== null && savedPlan.mode !== wantedMode && !started
 
+  // She set (or moved) her exam date after today's plan was made, and that makes today exam day, or no longer exam day.
+  const examToday = input !== null && input.examDate !== null && daysUntil(input.examDate, now) === 0
+  const examChanged = savedPlan !== null && input !== null && (savedPlan.daysLeft === 0) !== examToday
+
   // The first visit of the day makes the plan (React's "update state when data arrives" pattern, so it's made once),
-  // and so does changing today's mode before starting.
-  if (userId && input && (!savedPlan || modeChanged)) {
+  // and so does changing today's mode before starting, or an exam date that is today.
+  if (userId && input && (!savedPlan || modeChanged || examChanged)) {
     const fresh = buildPlan(input)
-    if (fresh.tasks.length > 0 || fresh.mode === 'rest') setSavedPlan(fresh)
+    if (fresh.tasks.length > 0 || fresh.mode === 'rest' || fresh.daysLeft === 0) setSavedPlan(fresh)
   }
   // Keep it on this device (a side effect, so after the screen is drawn).
   useEffect(() => {
@@ -111,7 +118,8 @@ export function useTodaysPlan(): TodaysPlan {
     progress,
     current: rows.find((r) => !r.complete),
     allDone,
-    rest: savedPlan?.mode === 'rest',
+    rest: savedPlan?.mode === 'rest' && savedPlan.daysLeft !== 0,
+    exam: savedPlan?.daysLeft === 0,
     started,
     preview: input ? previewTomorrow(input) : null,
     input,

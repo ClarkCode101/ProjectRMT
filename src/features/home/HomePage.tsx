@@ -163,10 +163,10 @@ export default function HomePage() {
 
   // Streak milestone reached today (3, 7, 14, 30…): show her note once.
   const days = dailyActivity(attempts.data ?? [], now)
-  // A rest day she picked in "This week" doesn't break the streak.
+  // A rest day she picked in "This week" doesn't break the streak, and neither does exam day (it has no tasks).
   const studyDays = settings.data?.studyDays ?? DEFAULT_STUDY_DAYS
   // A day with 5 minutes or more of reading in the Study Room counts too.
-  const streak = currentStreak(attempts.data ?? [], now, (key) => isRestDay(studyDays, key), readingDays.keys())
+  const streak = currentStreak(attempts.data ?? [], now, (key) => key === examDate || isRestDay(studyDays, key), readingDays.keys())
   const milestone = milestoneReached(streak, (days.at(-1)?.answered ?? 0) > 0)
   const milestoneSeenKey = milestone === null ? null : milestoneKey(milestone, now)
   // Never two popups at once: the welcome goes first.

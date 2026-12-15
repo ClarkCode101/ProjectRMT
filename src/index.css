@@ -6,6 +6,9 @@
 /* tall: screens with room to spare in height (big laptops, iPad portrait). Home uses it to grow cards. */
 @custom-variant tall (@media (min-height: 820px));
 
+/* wide: room for two columns side by side (iPad sideways, laptops). An iPad Pro held upright stays in one column. */
+@custom-variant wide (@media (min-width: 64rem) and (orientation: landscape));
+
 /*
   Visual idea: "cartoon lab" (the lab report, drawn as a cartoon).
   - Things you can tap look like stickers: a dark "ink" outline and a hard shadow under them

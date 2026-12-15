@@ -315,8 +315,15 @@ describe('buildPlan', () => {
     expect(buildPlan({ ...simulate, lastMockDay: '2026-11-16' }).tasks[2].kind).toBe('mock')
   })
 
-  it('no Mock exam on exam day or on a comeback day', () => {
-    expect(buildPlan(input({ examDate: '2026-11-19' })).tasks.some((t) => t.kind === 'mock')).toBe(false)
+  it('exam day: no tasks, even on a light day, and the day before says so', () => {
+    expect(buildPlan(input({ examDate: '2026-11-19' }))).toMatchObject({ daysLeft: 0, tasks: [] })
+    const light = { weekly: DEFAULT_STUDY_DAYS.weekly, dates: { '2026-11-19': 'light' as const } }
+    expect(buildPlan(input({ examDate: '2026-11-19', studyDays: light })).tasks).toEqual([])
+    expect(previewTomorrow(input({ examDate: '2026-11-20' }))).toMatchObject({ exam: true, task: null, mistakes: 0, mock: false })
+    expect(previewTomorrow(input()).exam).toBe(false)
+  })
+
+  it('no Mock exam on a comeback day', () => {
     const back = input({ examDate: '2026-12-01', attempts: [answer('x', true, '2026-11-10')] })
     expect(buildPlan(back).tasks.some((t) => t.kind === 'mock')).toBe(false)
   })
@@ -341,6 +348,7 @@ describe('buildPlan', () => {
       task: null,
       mistakes: 0,
       mock: false,
+      exam: false,
     })
   })
 

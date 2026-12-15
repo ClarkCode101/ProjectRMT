@@ -65,6 +65,7 @@ export function PlanDevPanel({ today }: { today: TodaysPlan }) {
     { label: 'Today = my saved choice', onClick: () => set({ ...dev, mode: null }) },
     { label: `${dev.scenario === 'comeback' ? '✓ ' : ''}Comeback (away 3 days)`, onClick: () => scenario('comeback') },
     { label: `${dev.scenario === 'simulate' ? '✓ ' : ''}Simulate (exam in 15 days)`, onClick: () => scenario('simulate') },
+    { label: `${dev.scenario === 'exam' ? '✓ ' : ''}Exam day (exam today)`, onClick: () => scenario('exam') },
     { label: `${dev.scenario === 'new' ? '✓ ' : ''}New member (no answers)`, onClick: () => scenario('new') },
     {
       label: 'Mark the next task done',

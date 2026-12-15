@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STUDY_DAYS, type DayMode, type StudyDays } from '@/lib/studyDays'
-import { weekSoFar, weekTiles, type WeekInput } from './planWeek'
+import { weekTiles, type WeekInput } from './planWeek'
 
 // Thursday, Nov 19 2026: the week is Mon Nov 16 – Sun Nov 22.
 const today = new Date(2026, 10, 19, 20)
@@ -15,7 +15,7 @@ function input(extra: Partial<WeekInput> = {}): WeekInput {
     dailyTarget: 25,
     examDate: null,
     todayLabel: 'Learn MICRO',
-    tomorrow: { mode: 'full', task: null, mistakes: 10, mock: false },
+    tomorrow: { mode: 'full', task: null, mistakes: 10, mock: false, exam: false },
     ...extra,
   }
 }
@@ -48,6 +48,10 @@ describe('weekTiles', () => {
   it('exam day is marked and can’t be changed', () => {
     expect(weekTiles(input({ examDate: '2026-11-21' }))[5]).toMatchObject({ state: 'exam', label: 'Exam day', editable: false })
   })
+
+  it('exam day is marked when it is today too', () => {
+    expect(weekTiles(input({ examDate: '2026-11-19' }))[3]).toMatchObject({ state: 'exam', editable: false })
+  })
 })
 
 describe('weekTiles with reading', () => {
@@ -56,18 +60,5 @@ describe('weekTiles with reading', () => {
     expect(tiles[2]).toMatchObject({ state: 'some', label: 'Read 32 min', read: true })
     expect(tiles[1]).toMatchObject({ state: 'some', label: '12 answered' }) // answers win: the usual look
     expect(tiles[1].read).toBeUndefined()
-  })
-})
-
-describe('weekSoFar', () => {
-  it('counts the days she studied, out of the ones that weren’t rest days', () => {
-    const attempts = [...on(16, 30), ...on(17, 12), ...on(19, 4)]
-    const tiles = weekTiles(input({ attempts, studyDays: { weekly: DEFAULT_STUDY_DAYS.weekly, dates: { '2026-11-18': 'rest' } } }))
-    expect(weekSoFar(tiles, attempts, today)).toEqual({ studied: 3, days: 3 })
-    expect(weekSoFar(weekTiles(input({ attempts })), attempts, today)).toEqual({ studied: 3, days: 4 })
-  })
-  it('counts a reading day as studied', () => {
-    const attempts = [...on(16, 30), ...on(17, 12), ...on(19, 4)]
-    expect(weekSoFar(weekTiles(input({ attempts })), attempts, today, new Map([['2026-11-18', 600]]))).toEqual({ studied: 4, days: 4 })
   })
 })

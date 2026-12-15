@@ -14,8 +14,8 @@ export type PlanDev = {
   dayOffset: number
   /** today as a full, light or rest day, whatever her saved study days say (not saved to her account) */
   mode: DayMode | null
-  /** comeback = no answers in the last 3 days; simulate = exam in 15 days; new = no answers at all */
-  scenario: 'comeback' | 'simulate' | 'new' | null
+  /** comeback = no answers in the last 3 days; simulate = exam in 15 days; exam = exam today; new = no answers at all */
+  scenario: 'comeback' | 'simulate' | 'exam' | 'new' | null
   /** pretend she finished a Mock exam today (ticks off a Mock exam task) */
   mockDone: boolean
 }
@@ -59,6 +59,7 @@ export function applyPlanDev(input: PlanInput, dev: PlanDev): PlanInput {
     next = { ...next, studyDays: { ...next.studyDays, dates: { ...next.studyDays.dates, [todayKey]: dev.mode } } }
   }
   if (dev.scenario === 'simulate') next = { ...next, examDate: addDays(todayKey, 15), lastMockDay: null }
+  if (dev.scenario === 'exam') next = { ...next, examDate: todayKey }
   if (dev.scenario === 'comeback') {
     // Away for the last 3 days (today included): her last study day is 4 days ago or earlier.
     const from = addDays(todayKey, -3)

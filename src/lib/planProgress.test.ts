@@ -41,6 +41,11 @@ describe('parseSavedPlan', () => {
     expect(parseSavedPlan({ userId: 'u1', plan: { ...plan, tasks: [withTopic] } }, 'u1', today)).not.toBeNull()
   })
 
+  it('exam day has no tasks; one saved with tasks (before that rule) is made again', () => {
+    expect(parseSavedPlan({ userId: 'u1', plan: { ...plan, daysLeft: 0, tasks: [] } }, 'u1', today)?.tasks).toEqual([])
+    expect(parseSavedPlan({ userId: 'u1', plan: { ...plan, daysLeft: 0 } }, 'u1', today)).toBeNull()
+  })
+
   it('a plan saved before study days was a full day; a rest day has no tasks', () => {
     const old = { ...plan, mode: undefined }
     expect(parseSavedPlan({ userId: 'u1', plan: old }, 'u1', today)?.mode).toBe('full')

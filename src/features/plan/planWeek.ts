@@ -67,26 +67,10 @@ export function weekTiles({ today, studyDays, attempts, reading = new Map(), dai
       if (n === 0) return { ...tile, state: mode === 'rest' ? 'rest' : 'none', label: mode === 'rest' ? 'Rest' : 'No study', editable: false }
       return { ...tile, state: n >= goal ? 'done' : 'some', label: `${n} answered`, editable: false }
     }
-    if (key === todayKey) return { ...tile, state: 'today', label: todayLabel, editable: true }
+    // Exam day wins over "today" too: no tasks then, so there is nothing to change.
     if (examDate !== null && key === examDate) return { ...tile, state: 'exam', label: 'Exam day', editable: false }
+    if (key === todayKey) return { ...tile, state: 'today', label: todayLabel, editable: true }
     const label = key === tomorrowKey && tomorrow ? dayTileLabel(tomorrow) : MODE_LABEL[mode]
     return { ...tile, state: 'planned', label, editable: true }
   })
-}
-
-/** "Studied 3 of 4 days so far": days up to today she studied, out of those that weren't rest days. */
-export function weekSoFar(
-  tiles: readonly WeekTile[],
-  attempts: readonly { created_at: string | null }[],
-  today: Date,
-  reading: ReadonlyMap<string, number> = new Map(),
-): { studied: number; days: number } {
-  const todayKey = localDateKey(today)
-  const studiedDays = new Set([...attempts.flatMap((a) => (a.created_at ? [localDateKey(new Date(a.created_at))] : [])), ...reading.keys()])
-  const sofar = tiles.filter((t) => t.key <= todayKey)
-  // A rest day she studied on anyway still counts as studied.
-  return {
-    studied: sofar.filter((t) => studiedDays.has(t.key)).length,
-    days: sofar.filter((t) => t.mode !== 'rest' || studiedDays.has(t.key)).length,
-  }
 }

@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { BookOpen, ChartNoAxesColumn, Check, Feather, GraduationCap, ListChecks, Minus, Moon, Play, type LucideIcon } from 'lucide-react'
+import { BookOpen, Check, Feather, GraduationCap, ListChecks, Minus, Moon, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Dialog } from '@/components/Dialog'
 import { heroButtonClass } from '@/components/report'
 import { saveStudyDays, studySettingsOptions, type StudySettings } from '@/features/settings/api'
+import { localDateKey } from '@/lib/activity'
 import { canRest, MAX_REST_DAYS, otherRestDays, setDayMode, type DayMode, type StudyDays } from '@/lib/studyDays'
 import { LIGHT_COUNT } from '@/lib/studyPlan'
 import { cn } from '@/lib/utils'
-import { quietButtonClass } from './planStyles'
+import { planCardClass, quietButtonClass } from './planStyles'
 import type { TileState, WeekTile } from './planWeek'
 
 const weekday = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'long' })
@@ -15,98 +16,82 @@ const shortDay = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short' }
 /** "Saturday, Sunday and Wednesday" */
 const listOf = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`)
 
-/** How each tile looks: the box, the round mark, and its icon. */
-const TILE_LOOK: Record<TileState, { box: string; mark: string }> = {
-  done: { box: 'border-correct bg-correct-soft', mark: 'border-correct bg-correct text-white' },
-  some: { box: 'border-correct bg-card', mark: 'border-correct bg-card text-correct' },
-  none: { box: 'border-border bg-card text-muted-foreground', mark: 'border-dashed border-input text-muted-foreground' },
-  rest: { box: 'border-rest bg-rest-soft', mark: 'border-rest bg-card text-rest' },
-  today: { box: 'border-[2.5px] border-ink bg-highlight-soft shadow-toon-sm', mark: 'border-ink bg-highlight text-foreground' },
-  planned: { box: 'border-border bg-card', mark: 'border-input bg-card text-primary-deep' },
-  exam: { box: 'border-ink bg-foreground text-white', mark: 'border-white bg-foreground text-white' },
+/** How each day's circle looks. */
+const TILE_LOOK: Record<TileState, string> = {
+  done: 'border-correct bg-correct text-white',
+  some: 'border-correct bg-card text-correct',
+  none: 'border-dashed border-input bg-card text-muted-foreground',
+  rest: 'border-rest bg-rest-soft text-rest',
+  today: 'border-ink bg-highlight',
+  planned: 'border-input bg-card',
+  exam: 'border-foreground bg-foreground text-white',
 }
 
-/** The icon in a tile's round mark. */
-function TileIcon({ tile }: { tile: WeekTile }) {
-  const className = 'size-3.5'
-  if (tile.mode === 'rest' && (tile.state === 'today' || tile.state === 'planned' || tile.state === 'rest')) return <Moon className={className} strokeWidth={3} />
+/** Inside the circle: an icon for what she did (or chose), else the date. */
+function TileMark({ tile }: { tile: WeekTile }) {
+  const className = 'size-4.5'
+  if (tile.state === 'exam') return <GraduationCap className={className} />
   // A day she only read in the Study Room: a book, so it's clear what she did.
-  if (tile.read) return <BookOpen className={className} strokeWidth={3} />
-  switch (tile.state) {
-    case 'done':
-    case 'some':
-      return <Check className={className} strokeWidth={3} />
-    case 'none':
-      return <Minus className={className} strokeWidth={3} />
-    case 'rest':
-      return <Moon className={className} strokeWidth={3} />
-    case 'today':
-      return <Play className={cn(className, 'fill-current')} strokeWidth={3} />
-    case 'exam':
-      return <GraduationCap className={className} strokeWidth={3} />
-    case 'planned':
-      return tile.mode === 'light' ? <Feather className={className} strokeWidth={3} /> : <ListChecks className={className} strokeWidth={3} />
-  }
+  if (tile.read) return <BookOpen className={className} />
+  if (tile.state === 'done' || tile.state === 'some') return <Check className={className} strokeWidth={3} />
+  if (tile.state === 'none') return <Minus className={className} strokeWidth={3} />
+  if (tile.mode === 'rest') return <Moon className={className} />
+  if (tile.mode === 'light') return <Feather className={className} />
+  return tile.date.getDate()
 }
 
 /**
- * "This week": seven tiles, Monday to Sunday. The app picks WHAT to study; here she picks WHEN:
+ * "This week": seven days, Monday to Sunday. The app picks WHAT to study; here she picks WHEN:
  * tap today or a day ahead to make it a full, light or rest day.
  */
 export function WeekCard({
   tiles,
-  soFar,
   settings,
   today,
+  todayDone,
   started,
   onRecap,
 }: {
   tiles: WeekTile[]
-  soFar: { studied: number; days: number }
   settings: StudySettings
   today: Date
+  /** today's plan is finished: a green check, like the days before */
+  todayDone: boolean
   /** she has started today's plan (then today stays as it is) */
   started: boolean
   /** shows "Last week's recap" (after she closed it on the page) */
   onRecap?: () => void
 }) {
   const [open, setOpen] = useState<WeekTile | null>(null)
+  const todayKey = localDateKey(today)
   return (
-    <section aria-labelledby="week-heading" className="scroll-mt-4 rounded-3xl border-[2.5px] border-ink bg-card p-4 shadow-toon sm:p-5">
-      {/* One row: the title on the left; how many days she studied (and last week's recap) on the right. */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="week-heading" className="font-heading text-lg font-bold">
-          This week
-        </h2>
-        <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
-          <span>
-            Studied <span className="font-bold text-foreground tabular-nums">{soFar.studied}</span> of {soFar.days} {soFar.days === 1 ? 'day' : 'days'}
-          </span>
-          {onRecap && (
-            <>
-              <span aria-hidden>·</span>
-              <button
-                type="button"
-                onClick={onRecap}
-                aria-haspopup="dialog"
-                className="-my-2 flex items-center gap-1.5 rounded-md py-2 font-semibold text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/40"
-              >
-                <ChartNoAxesColumn className="size-4" aria-hidden />
-                Last week’s recap
-              </button>
-            </>
-          )}
-        </p>
+    <section aria-labelledby="week-heading" className={cn(planCardClass, '@container p-4 pb-2 md:px-5')}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h2 id="week-heading" className="font-heading text-lg leading-tight font-bold">
+            This week
+          </h2>
+          <p className="text-sm text-muted-foreground">Tap for light or rest</p>
+        </div>
+        {onRecap && (
+          <button
+            type="button"
+            onClick={onRecap}
+            aria-haspopup="dialog"
+            aria-label="Last week’s recap"
+            className="-my-3 rounded-md py-3 text-sm font-semibold text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+          >
+            Last week<span className="hidden @lg:inline">’s recap</span>
+          </button>
+        )}
       </div>
-      <ol className="mt-4 grid grid-cols-7 gap-1 sm:gap-2">
+      <ol className="mt-2 grid grid-cols-7">
         {tiles.map((tile) => (
           <li key={tile.key} className="min-w-0">
-            <Tile tile={tile} onOpen={() => setOpen(tile)} />
+            <Day tile={tile} isToday={tile.key === todayKey} done={todayDone && tile.key === todayKey} onOpen={() => setOpen(tile)} />
           </li>
         ))}
       </ol>
-      {/* Short on purpose: the day sheet explains full, light and rest (and the rest-day limit). */}
-      <p className="mt-3 text-xs text-muted-foreground">Tap a day to change it.</p>
 
       <Dialog open={open !== null} onClose={() => setOpen(null)} labelledBy="day-heading" variant="sheet">
         {open && (
@@ -125,26 +110,19 @@ export function WeekCard({
   )
 }
 
-function Tile({ tile, onOpen }: { tile: WeekTile; onOpen: () => void }) {
-  const look = TILE_LOOK[tile.state]
+function Day({ tile, isToday, done, onOpen }: { tile: WeekTile; isToday: boolean; done: boolean; onOpen: () => void }) {
+  const chosenRest = tile.mode === 'rest' && (tile.state === 'today' || tile.state === 'planned')
+  const look = TILE_LOOK[done ? 'done' : chosenRest ? 'rest' : tile.state]
   const body = (
     <>
-      {tile.state === 'today' && (
-        <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-foreground px-1.5 text-[9px] leading-4 font-bold tracking-wide text-white">TODAY</span>
-      )}
-      <span className={cn('text-[11px] font-bold tracking-wide uppercase', tile.state !== 'exam' && 'text-muted-foreground')}>{shortDay(tile.date)}</span>
-      <span className="font-heading text-lg leading-none font-bold tabular-nums">{tile.date.getDate()}</span>
-      <span aria-hidden className={cn('grid size-6 place-items-center rounded-full border-2', look.mark)}>
-        <TileIcon tile={tile} />
-      </span>
-      {/* The words drop on a phone (too narrow); the sheet says it all. */}
-      <span className={cn('mt-auto hidden text-[11px] leading-tight sm:block', tile.state === 'today' ? 'font-bold' : tile.state === 'rest' || tile.mode === 'rest' ? 'font-bold text-rest' : tile.state !== 'exam' && 'text-muted-foreground')}>
-        {tile.label}
+      <span className={cn('text-xs @sm:text-sm', isToday ? 'font-bold' : 'text-muted-foreground')}>{isToday ? 'Today' : shortDay(tile.date)}</span>
+      <span aria-hidden className={cn('grid size-9 place-items-center rounded-full border-2 font-heading font-bold tabular-nums @lg:size-10', look)}>
+        {done ? <Check className="size-4.5" strokeWidth={3} /> : <TileMark tile={tile} />}
       </span>
     </>
   )
-  const box = cn('relative flex h-full min-h-20 w-full flex-col items-center gap-1 rounded-2xl border-2 px-0.5 pt-2 pb-1.5 text-center sm:min-h-26', look.box)
-  const name = `${weekday(tile.date)} ${tile.date.getDate()}: ${tile.label}`
+  const box = 'flex w-full flex-col items-center gap-1 rounded-xl py-1.5'
+  const name = `${isToday ? 'Today, ' : ''}${weekday(tile.date)} ${tile.date.getDate()}: ${tile.label}`
   if (!tile.editable) {
     return (
       <div className={box} aria-label={name} role="group">
@@ -158,7 +136,7 @@ function Tile({ tile, onOpen }: { tile: WeekTile; onOpen: () => void }) {
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-label={`${name}. Change this day`}
-      className={cn(box, 'outline-none hover:brightness-[0.97] focus-visible:ring-3 focus-visible:ring-ring/40 active:translate-y-px')}
+      className={cn(box, 'outline-none hover:bg-secondary/60 focus-visible:ring-3 focus-visible:ring-ring/60')}
     >
       {body}
     </button>
